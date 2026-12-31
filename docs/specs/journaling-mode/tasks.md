@@ -43,7 +43,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T04 | passed | Dikerjakan DeepSeek V4.1 Flash Free, inti pencocokan diringkas saat integrasi. `journal-path.test.ts`: pola ISO dan subfolder bertingkat, tahun kabisat, tahun induk salah, traversal, event T0900 dan catatan pekanan ditolak, serta setiap hari 2023 sampai 2028 bolak-balik. |
 | JM-T05 | pending | — |
 | JM-T06 | pending | — |
-| JM-T07 | pending | — |
+| JM-T07 | passed | Dikerjakan DeepSeek V4.1 Flash Free dengan penyedia tiruan. `journal-resolution.test.ts`: sumber sejalan digabung, konflik menolak Auto, pilihan eksplisit tidak pernah pindah sumber, dan tidak ada jalur tulis. JM-A2/A3 per sumber nyata menunggu JM-T05 dan JM-T06. |
 | JM-T08 | pending | — |
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
 | JM-T10 | pending | — |
