@@ -82,7 +82,7 @@ ditambah sampai seluruhnya tertangkap.
 | TB-T04 | passed | Pemilih tetap ada saat mengetik, tanpa seleksi dan saat Hemingway. Escape memulihkan fokus. Penyedia aksi opsional tiruan. Perbaikan review: aksi menu yang ditolak mengembalikan fokus ke pemicu. |
 | TB-T05 | passed | Daftar per mode terisolasi, daftar kosong bertahan, perubahan mode membatalkan reorder. Halaman Settings belum punya uji DOM. Perbaikan review: klik pertama setelah drag tidak lagi tertelan pada pemilih mode dan pin. |
 | TB-T06 | passed | Penutupan popout, detach, pergantian file, unload, editor yang pindah window, frame bersama dan interval. |
-| TB-T07 | blocked: QA native | `commands.test.ts`: tepat 21 ID, checking tanpa edit, guard target dan platform. |
+| TB-T07 | blocked: QA native | `commands.test.ts`: tepat 21 ID, checking tanpa edit, guard target dan platform. Perbaikan review: command mode juga mematuhi pengaturan platform. |
 | TB-T08 | passed | Baseline, current state, status dan panduan workspace diperbarui. `CHANGELOG.md` dibuat Release Please dari judul PR, jadi tidak diedit. |
 | TB-END | blocked: QA native | `pnpm run verify` keluar 0 setelah commit (452 tes, 20 conformance). Acceptance native desktop, popout dan mobile belum dijalankan. |
 

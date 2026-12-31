@@ -6,6 +6,7 @@ import { Platform } from "obsidian";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getCommands } from "@/capabilities/commands";
 import { MOBILE_COMMAND_IDS } from "@/capabilities/commands/mobile-commands";
+import SetWritingModeCommand from "@/capabilities/commands/set-writing-mode";
 import { toolbarActionCommands } from "@/capabilities/commands/toolbar-actions";
 import type UnisastraCore from "@/lib";
 
@@ -136,4 +137,27 @@ describe("TB-03 mobile commands", () => {
 		expect(off.run(false, { cm: {} })).toBe(false);
 		expect(off.dispatch).not.toHaveBeenCalled();
 	});
+});
+
+it("TB-03 offers mode commands only on an enabled platform", () => {
+	const addCommand = vi.fn(),
+		select = vi.fn(),
+		target = {};
+	let allowed = false;
+	const tm = {
+		plugin: { addCommand },
+		toolbar: { platformAllowed: () => allowed },
+		writingModeContext: { captureActive: () => target, validate: () => true },
+		writingModes: { select },
+	};
+	new SetWritingModeCommand(tm as never, "idea", "Idea").load();
+	const { checkCallback } = addCommand.mock.calls[0][0];
+	expect(checkCallback(true)).toBe(false);
+	expect(checkCallback(false)).toBe(false);
+	expect(select).not.toHaveBeenCalled();
+	allowed = true;
+	expect(checkCallback(true)).toBe(true);
+	expect(select).not.toHaveBeenCalled();
+	checkCallback(false);
+	expect(select).toHaveBeenCalledWith(target, "idea");
 });

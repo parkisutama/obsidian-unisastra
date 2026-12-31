@@ -27,6 +27,22 @@ export default class SetWritingModeCommand extends Command {
 		return this._commandTitle;
 	}
 
+	protected override registerCommand(): void {
+		this.tm.plugin.addCommand({
+			id: this.commandKey,
+			name: this.commandTitle,
+			checkCallback: (checking) => {
+				if (!this.tm.toolbar.platformAllowed()) {
+					return false;
+				}
+				if (!checking) {
+					this.onCommand();
+				}
+				return true;
+			},
+		});
+	}
+
 	protected onCommand(): void {
 		const target = this.tm.writingModeContext.captureActive();
 		if (!target || !this.tm.writingModeContext.validate(target, { requireActive: true })) return;

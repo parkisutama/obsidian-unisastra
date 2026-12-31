@@ -79,12 +79,13 @@ it("WM-01/07 keeps legacy commands inert without an eligible active editor", () 
 		plugin: { addCommand },
 		writingModeContext: { captureActive: () => null },
 		writingModes: { select },
+		toolbar: { platformAllowed: () => true },
 		saveSettings,
 	};
 	new SetWritingModeCommand(tm as never, "editing", "Editing").load();
 	const command = addCommand.mock.calls[0][0];
 	expect(command.id).toBe("set-writing-mode-editing");
-	command.callback();
+	command.checkCallback(false);
 	expect(select).not.toHaveBeenCalled();
 	expect(saveSettings).not.toHaveBeenCalled();
 });
