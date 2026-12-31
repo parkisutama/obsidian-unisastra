@@ -25,5 +25,5 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JF-T04 | pending | — |
 | JF-T05 | pending | — |
 | JF-T06 | pending | — |
-| JF-T07 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
+| JF-T07 | passed | DeepSeek V4.1 Flash Free, ditinjau. Default baru di `tests/settings.test.ts`; preset tersimpan tetap utuh, field yang hilang mengikuti default. |
 | JF-END | pending | — |

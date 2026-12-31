@@ -83,9 +83,76 @@ describe("settings defaults and migrations", () => {
 			idea: ["hemingwayMode", "outliner", "writingFocus"],
 			writing: ["dimming", "typewriter", "writingFocus"],
 			editing: ["currentLine", "maxChars", "showWhitespace"],
-			journaling: ["currentLine", "outliner"],
+			journaling: ["outliner", "typewriter"],
 		});
 		expect(DEFAULT_SETTINGS.writingMode.activeMode).toBe("none");
+	});
+
+	it("gives fresh settings the JF-09 Journaling default", async () => {
+		const fresh = await applyStartupMigrations(
+			{ general: {} } as Partial<UnisastraSettings>,
+			createVault(),
+			"plugins/unisastra",
+		);
+		expect(fresh.writingMode.presets.journaling).toEqual(
+			DEFAULT_SETTINGS.writingMode.presets.journaling,
+		);
+	});
+
+	const loadPreset = (journaling: Record<string, boolean>) =>
+		applyStartupMigrations(
+			{
+				general: {},
+				writingMode: { presets: { journaling } },
+			} as unknown as Partial<UnisastraSettings>,
+			createVault(),
+			"plugins/unisastra",
+		);
+
+	it("loads a stored journaling preset with Current Line on and Typewriter off unchanged", async () => {
+		const stored = {
+			currentLine: true,
+			dimming: false,
+			hemingwayMode: false,
+			maxChars: false,
+			outliner: true,
+			showWhitespace: false,
+			typewriter: false,
+			writingFocus: false,
+		};
+		const first = await loadPreset(stored);
+		expect(first.writingMode.presets.journaling).toEqual(stored);
+		const second = await loadPreset(
+			JSON.parse(JSON.stringify(first.writingMode.presets.journaling)),
+		);
+		expect(second.writingMode.presets.journaling).toEqual(stored);
+	});
+
+	it("loads a stored journaling preset with Current Line off and Typewriter off unchanged", async () => {
+		const stored = {
+			currentLine: false,
+			dimming: false,
+			hemingwayMode: false,
+			maxChars: false,
+			outliner: false,
+			showWhitespace: false,
+			typewriter: false,
+			writingFocus: false,
+		};
+		const first = await loadPreset(stored);
+		expect(first.writingMode.presets.journaling).toEqual(stored);
+		const second = await loadPreset(
+			JSON.parse(JSON.stringify(first.writingMode.presets.journaling)),
+		);
+		expect(second.writingMode.presets.journaling).toEqual(stored);
+	});
+
+	it("fills missing stored journaling preset fields with the current defaults", async () => {
+		const loaded = await loadPreset({ outliner: false });
+		expect(loaded.writingMode.presets.journaling).toEqual({
+			...DEFAULT_SETTINGS.writingMode.presets.journaling,
+			outliner: false,
+		});
 	});
 
 	it("preserves explicit old recipes while filling missing values with new defaults", async () => {

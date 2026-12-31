@@ -98,7 +98,7 @@ it("JM-01 edits the Journaling recipe like any other", () => {
 	};
 	const rows = render(new WritingModePresetConfig(tm as never), "journaling");
 	expect(rows[0].name).toBe("Journaling mode");
-	expect(rows[0].desc).toContain("Outliner and Current Line");
+	expect(rows[0].desc).toContain("Outliner and Typewriter are on by default");
 	rows.find((row) => row.name === "Outliner")?.change?.(false);
 	expect(tm.settings.writingMode.presets.journaling.outliner).toBe(false);
 });

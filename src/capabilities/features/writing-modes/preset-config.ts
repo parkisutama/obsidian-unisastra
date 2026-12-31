@@ -32,7 +32,7 @@ const MODE_DESCRIPTIONS: Record<Exclude<WritingMode, "none">, string> = {
 	normal:
 		"Navigate structure with outliner enabled by default; other managed writing effects are off by default.",
 	journaling:
-		"Log timestamped entries in a daily note. Outliner and Current Line are on by default; other managed writing effects are off.",
+		"Log timestamped entries in a daily note. Outliner and Typewriter are on by default; other managed writing effects are off.",
 };
 
 export default class WritingModePresetConfig extends Feature {

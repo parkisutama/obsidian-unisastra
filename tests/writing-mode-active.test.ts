@@ -250,10 +250,11 @@ it.each(["none", "normal"] as const)(
 		run("journaling");
 		const local = () => effectiveSettings(tm as never, a.cm as never);
 		expect(local().outliner.isOutlinerEnabled).toBe(true);
-		expect(local().currentLine.isHighlightCurrentLineEnabled).toBe(true);
+		expect(local().typewriter.isTypewriterScrollEnabled).toBe(true);
+		expect(local().currentLine.isHighlightCurrentLineEnabled).toBe(false);
 		run(exit);
 		// Manual keeps the effects in force; Normal replaces them.
-		expect(local().currentLine.isHighlightCurrentLineEnabled).toBe(exit === "none");
+		expect(local().typewriter.isTypewriterScrollEnabled).toBe(exit === "none");
 
 		expect({ a: snapshot(a), b: snapshot(b) }).toEqual(before);
 		expect(b.cm.state).toBe(otherState);
