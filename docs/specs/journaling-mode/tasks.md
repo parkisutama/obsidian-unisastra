@@ -49,7 +49,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. |
 | JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. |
 | JM-T12 | passed | Dikerjakan Claude Sonnet. `journal-today.test.ts` (48 kasus): tanggal lokal, tengah malam dan pengaturan berubah saat dialog, dua window, balapan pembuatan, folder hilang, konflik sumber, dan unload. Sepuluh pengaman dirusak satu per satu dan semuanya tertangkap. Hanya Custom yang membuat catatan, selalu lewat konfirmasi dan tanpa membuat folder. Core dan Navigator hanya navigasi. |
-| JM-T13 | pending | — |
+| JM-T13 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
 | JM-END | pending | — |
 
 ### Keputusan urutan
@@ -99,3 +99,13 @@ Ini bukan acceptance maintainer.
 - Mononote aktif di vault ini. Bila daily note sudah terbuka di tab lain, tab kedua ditutup atau
   kembali ke catatan sebelumnya setelah mendapat fokus.
 - Belum diuji: popout, rename, mobile, screen reader, dan halaman Settings secara visual.
+
+### Uji native Open Today
+
+1 Januari 2027 · lingkungan yang sama, memakai folder sementara yang dihapus kembali.
+
+- Navigator tanpa catatan hari ini dan Auto yang bertentangan hanya menampilkan penjelasan.
+- Custom tanpa folder menolak dan menyebut nama foldernya. Dua panggilan beruntun membuka satu dialog.
+- Fokus awal ada pada Create. Cancel tidak membuat file. Create membuat satu catatan dan membukanya,
+  dan panggilan berikutnya memakai tab yang sama.
+- Belum diuji: Escape dan Enter nyata, popout, dua window, dan mobile.
