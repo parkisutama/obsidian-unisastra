@@ -83,6 +83,7 @@ describe("settings defaults and migrations", () => {
 			idea: ["hemingwayMode", "outliner", "writingFocus"],
 			writing: ["dimming", "typewriter", "writingFocus"],
 			editing: ["currentLine", "maxChars", "showWhitespace"],
+			journaling: ["currentLine", "outliner"],
 		});
 		expect(DEFAULT_SETTINGS.writingMode.activeMode).toBe("none");
 	});
@@ -565,5 +566,92 @@ describe("settings defaults and migrations", () => {
 		migrated.writingMode.noteModes["note.md"] = "idea";
 
 		expect(DEFAULT_SETTINGS).toEqual(snapshot);
+	});
+});
+
+describe("JM-01 journaling settings", () => {
+	const load = (data: unknown) =>
+		applyStartupMigrations(data as never, createVault(), "plugins/unisastra");
+	const defaults = { source: "custom", folder: "Daily", pattern: "YYYY-MM-DD", autoDetect: false };
+	const recipe = DEFAULT_SETTINGS.writingMode.presets.editing;
+
+	it("adds the preset and group to old data without altering it or activating anything", async () => {
+		const flipped = Object.fromEntries(Object.entries(recipe).map(([key, on]) => [key, !on]));
+		const presets = { idea: flipped, writing: flipped, editing: flipped, normal: flipped };
+		const old = {
+			general: {},
+			typewriter: { isTypewriterScrollEnabled: false },
+			outliner: { isOutlinerEnabled: false },
+			restoreCursorPosition: { cursorPositions: { "Draft.md": { ch: 4, line: 2 } } },
+			writingMode: {
+				activeMode: "writing",
+				rememberNotes: true,
+				noteModes: { "Draft.md": "idea" },
+				presets,
+			},
+		};
+
+		const loaded = await load(structuredClone(old));
+
+		expect(loaded.writingMode.presets).toEqual({
+			...presets,
+			journaling: DEFAULT_SETTINGS.writingMode.presets.journaling,
+		});
+		expect(loaded.journaling).toEqual(defaults);
+		expect(loaded.writingMode.activeMode).toBe("writing");
+		expect(loaded.writingMode.noteModes).toEqual(old.writingMode.noteModes);
+		expect(loaded.restoreCursorPosition.cursorPositions).toEqual(
+			old.restoreCursorPosition.cursorPositions,
+		);
+		expect(loaded.typewriter.isTypewriterScrollEnabled).toBe(false);
+		expect(loaded.outliner.isOutlinerEnabled).toBe(false);
+		expect(loaded.currentLine.isHighlightCurrentLineEnabled).toBe(false);
+	});
+
+	it.each([
+		["old data", { general: {} }],
+		["legacy flat data", {}],
+	])("keeps %s stable across two load/save cycles", async (_label, data) => {
+		const first = await load(data);
+		expect(first.journaling).toEqual(defaults);
+		let reloaded = first;
+		for (let cycle = 0; cycle < 2; cycle += 1) {
+			reloaded = await load(JSON.parse(JSON.stringify(reloaded)));
+			expect(reloaded.journaling).toEqual(first.journaling);
+			expect(reloaded.writingMode).toEqual(first.writingMode);
+		}
+	});
+
+	it("keeps valid journaling choices and a custom recipe", async () => {
+		const journaling = {
+			source: "navigator",
+			folder: "timeline/journal",
+			pattern: "YYYY/YYYY-MM-DD",
+			autoDetect: true,
+		};
+		const custom = { ...recipe, typewriter: true };
+		const loaded = await load({
+			general: {},
+			journaling,
+			writingMode: { presets: { journaling: custom } },
+		});
+		expect(loaded.journaling).toEqual(journaling);
+		expect(loaded.writingMode.presets.journaling).toEqual(custom);
+		expect(loaded.writingMode.presets.editing).toEqual(recipe);
+	});
+
+	it.each([
+		["null", null],
+		["a string", "Daily"],
+		["an array", ["core"]],
+		["wrong types", { source: "periodic", folder: 7, pattern: null, autoDetect: "true" }],
+	])("defaults a journaling group that is %s", async (_label, journaling) => {
+		expect((await load({ general: {}, journaling })).journaling).toEqual(defaults);
+	});
+
+	it("never shares the journaling group with the defaults", async () => {
+		const loaded = await load({ general: {} });
+		loaded.journaling.folder = "Changed";
+		expect(DEFAULT_SETTINGS.journaling).toEqual(defaults);
 	});
 });

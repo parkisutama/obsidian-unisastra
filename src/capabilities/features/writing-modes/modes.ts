@@ -9,5 +9,6 @@ export const WRITING_MODES: ReadonlyArray<{ mode: WritingMode; label: string }> 
 	{ mode: "writing", label: "Writing" },
 	{ mode: "editing", label: "Editing" },
 	{ mode: "normal", label: "Normal" },
+	{ mode: "journaling", label: "Journaling" },
 	{ mode: "none", label: "Manual" },
 ];

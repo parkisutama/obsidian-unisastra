@@ -5,6 +5,7 @@
 
 import { type App, Component, PluginSettingTab, Setting, SettingGroup, setIcon } from "obsidian";
 import type WritingModePresetConfig from "@/capabilities/features/writing-modes/preset-config";
+import type { WritingMode } from "@/capabilities/settings";
 import { renderCalloutManager } from "@/components/callout-manager";
 import { renderToolbarButtonOrder } from "@/components/toolbar-button-order";
 import { renderTypewriterSettings } from "@/components/typewriter-settings";
@@ -126,7 +127,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		});
 		const presetGroup = new SettingGroup(presets);
 		active?.registerSetting(presetGroup);
-		for (const mode of ["normal", "idea", "writing", "editing"] as const) {
+		for (const mode of ["normal", "idea", "writing", "editing", "journaling"] as const) {
 			const id = `preset:${mode}`;
 			rows.set(id, this.row(presetGroup.listEl, id, mode.charAt(0).toUpperCase() + mode.slice(1)));
 		}
@@ -191,14 +192,11 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 			} else if (id === "toolbar") {
 				this.registerGroup(body, "toolbar");
 				renderToolbarButtonOrder(body, this.tm);
-			} else if (mode && ["normal", "idea", "writing", "editing"].includes(mode)) {
+			} else if (mode && ["normal", "idea", "writing", "editing", "journaling"].includes(mode)) {
 				const feature = this.tm.features.writingModes[
 					"writingMode.presets"
 				] as WritingModePresetConfig;
-				feature.registerMode(
-					new SettingGroup(body),
-					mode as "normal" | "idea" | "writing" | "editing",
-				);
+				feature.registerMode(new SettingGroup(body), mode as Exclude<WritingMode, "none">);
 			} else if (id === "typewriter") {
 				renderTypewriterSettings(body, this.tm);
 			} else if (capability) {

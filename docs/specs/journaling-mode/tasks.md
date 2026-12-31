@@ -37,7 +37,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 
 | ID | Status | Bukti |
 | --- | --- | --- |
-| JM-T01 | pending | — |
+| JM-T01 | passed | Dikerjakan Claude Sonnet. `settings.test.ts`: data lama mendapat preset tanpa mengubah resep lama, dua siklus muat dan simpan, nilai rusak kembali ke default per field. Deteksi mati dan sumber Custom secara default. |
 | JM-T02 | pending | — |
 | JM-T03 | pending | — |
 | JM-T04 | pending | — |

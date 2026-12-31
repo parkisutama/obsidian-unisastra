@@ -176,7 +176,7 @@ describe("settings navigation", () => {
 				?.all()
 				.filter((node) => node.tag === "button")
 				.map((node) => node.attributes.get("aria-label")),
-		).toEqual(["Normal", "Idea", "Writing", "Editing"]);
+		).toEqual(["Normal", "Idea", "Writing", "Editing", "Journaling"]);
 		expect(
 			root
 				.all()
@@ -242,4 +242,11 @@ describe("settings navigation", () => {
 		expect(draw.callouts).toHaveBeenCalledTimes(count);
 		expect(tm.plugin.removeChild).toHaveBeenCalledTimes(2);
 	});
+});
+
+it("JM-01 opens the Journaling preset recipe", () => {
+	const { tab, root, presets } = setup();
+	tab.display();
+	click(root, "Journaling");
+	expect(presets.registerMode).toHaveBeenCalledWith(expect.anything(), "journaling");
 });

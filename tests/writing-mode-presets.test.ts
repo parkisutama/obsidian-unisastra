@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from "@/capabilities/settings";
 const CH_UNIT_PATTERN = /ch/;
 const CHARACTER_COUNT_PATTERN = /character count/;
 
-function render(feature: WritingModePresetConfig, mode: "idea" | "writing") {
+function render(feature: WritingModePresetConfig, mode: "idea" | "writing" | "journaling") {
 	const rows: Array<{
 		name: string;
 		desc?: string;
@@ -89,4 +89,16 @@ describe("writing mode recipe details", () => {
 		expect(lineWidthRow?.desc).toMatch(CH_UNIT_PATTERN);
 		expect(lineWidthRow?.desc).toMatch(CHARACTER_COUNT_PATTERN);
 	});
+});
+
+it("JM-01 edits the Journaling recipe like any other", () => {
+	const tm = {
+		settings: structuredClone(DEFAULT_SETTINGS),
+		saveSettings: vi.fn().mockResolvedValue(undefined),
+	};
+	const rows = render(new WritingModePresetConfig(tm as never), "journaling");
+	expect(rows[0].name).toBe("Journaling mode");
+	expect(rows[0].desc).toContain("Outliner and Current Line");
+	rows.find((row) => row.name === "Outliner")?.change?.(false);
+	expect(tm.settings.writingMode.presets.journaling.outliner).toBe(false);
 });

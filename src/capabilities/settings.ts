@@ -141,7 +141,7 @@ export interface CompatibilitySettings {
 	isGFMAnchorCompatibilityEnabled: boolean;
 }
 
-export type WritingMode = "idea" | "writing" | "editing" | "normal" | "none";
+export type WritingMode = "idea" | "writing" | "editing" | "normal" | "journaling" | "none";
 
 export interface WritingModePreset {
 	currentLine: boolean;
@@ -161,6 +161,15 @@ export interface WritingModeSettings {
 	rememberNotes: boolean;
 }
 
+const JOURNAL_SOURCES = ["custom", "core", "navigator", "auto"] as const;
+
+export interface JournalingSettings {
+	source: (typeof JOURNAL_SOURCES)[number];
+	folder: string;
+	pattern: string;
+	autoDetect: boolean;
+}
+
 export interface UnisastraSettings {
 	blockId: BlockIdSettings;
 	callouts: CalloutSettings;
@@ -170,6 +179,7 @@ export interface UnisastraSettings {
 	foldPersist: FoldPersistSettings;
 	general: GeneralSettings;
 	hemingwayMode: HemingwayModeSettings;
+	journaling: JournalingSettings;
 	keepLinesAboveAndBelow: KeepLinesAboveAndBelowSettings;
 	maxChars: MaxCharsSettings;
 	outliner: OutlinerSettings;
@@ -293,6 +303,12 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 		isShowHemingwayModeStatusBarEnabled: true,
 		hemingwayModeStatusBarText: "Hemingway",
 	},
+	journaling: {
+		source: "custom",
+		folder: "Daily",
+		pattern: "YYYY-MM-DD",
+		autoDetect: false,
+	},
 	showWhitespace: {
 		isShowWhitespaceEnabled: false,
 		isShowSpacesEnabled: true,
@@ -362,6 +378,16 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 				typewriter: false,
 				dimming: false,
 				currentLine: false,
+				showWhitespace: false,
+				maxChars: false,
+			},
+			journaling: {
+				outliner: true,
+				hemingwayMode: false,
+				writingFocus: false,
+				typewriter: false,
+				dimming: false,
+				currentLine: true,
 				showWhitespace: false,
 				maxChars: false,
 			},
@@ -572,6 +598,7 @@ function migrateSettings(legacy: Partial<LegacyUnisastraSettings>): UnisastraSet
 			cursorPositions: {},
 		},
 		hemingwayMode: migrateHemingwaySettings(legacy),
+		journaling: { ...DEFAULT_SETTINGS.journaling },
 		showWhitespace: { ...DEFAULT_SETTINGS.showWhitespace },
 		outliner: { ...DEFAULT_SETTINGS.outliner },
 		blockId: { ...DEFAULT_SETTINGS.blockId },
@@ -605,6 +632,18 @@ function normalizeNoteModes(value: unknown): Record<string, WritingMode> {
 	);
 }
 
+// Stored values of the wrong type would reach path matching later, so fall back per field.
+function normalizeJournalingSettings(value: unknown): JournalingSettings {
+	const stored = isPlainObject(value) ? value : {};
+	const fallback = DEFAULT_SETTINGS.journaling;
+	return {
+		source: JOURNAL_SOURCES.find((source) => source === stored.source) ?? fallback.source,
+		folder: typeof stored.folder === "string" ? stored.folder : fallback.folder,
+		pattern: typeof stored.pattern === "string" ? stored.pattern : fallback.pattern,
+		autoDetect: typeof stored.autoDetect === "boolean" ? stored.autoDetect : fallback.autoDetect,
+	};
+}
+
 function mergeWritingModeSettings(
 	settings: Partial<WritingModeSettings> | undefined,
 ): WritingModeSettings {
@@ -629,6 +668,10 @@ function mergeWritingModeSettings(
 			normal: {
 				...DEFAULT_SETTINGS.writingMode.presets.normal,
 				...settings?.presets?.normal,
+			},
+			journaling: {
+				...DEFAULT_SETTINGS.writingMode.presets.journaling,
+				...settings?.presets?.journaling,
 			},
 		},
 	};
@@ -724,6 +767,7 @@ export async function applyStartupMigrations(
 		}
 	}
 	merged.callouts = normalizeCalloutSettings(settings.callouts);
+	merged.journaling = normalizeJournalingSettings(settings.journaling);
 	merged.foldPersist.foldState = normalizeFoldState(merged.foldPersist.foldState);
 	return merged;
 }
