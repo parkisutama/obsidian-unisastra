@@ -21,9 +21,9 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | --- | --- | --- |
 | JF-T01 | passed | DeepSeek V4.1 Flash Free, ditinjau. 61 tes di `tests/journal-day.test.ts`; 5.000 baris sekitar 5–17 ms. Frontmatter, kode atau komentar yang tidak ditutup ditolak. |
 | JF-T02 | passed | Claude Sonnet, ditinjau. 103 tes di `tests/journal-flow.test.ts`: siklus penuh, satu undo, semua penolakan, prompt basi. Sub-poin kosong tidak menjadi heading di Obsidian 1.16.2. |
-| JF-T03 | passed | Claude Sonnet, ditinjau. `tests/journal-guided.test.ts`: label, durasi per menit, dua pane, dua jendela, tengah malam dan unload. Tampilan di Obsidian belum diuji, masuk JF-END. |
+| JF-T03 | passed | Claude Sonnet, ditinjau. `tests/journal-guided.test.ts`: label, durasi per menit, dua pane, dua jendela, tengah malam dan unload. Obsidian 1.16.2 desktop: satu siklus, klik asli, satu tooltip, popout, tema gelap, lebar 340–900 px, durasi berganti tiap menit. |
 | JF-T04 | passed | Claude Sonnet, ditinjau. `tests/journal-route.test.ts`: catatan lain, catatan belum ada, sumber bertentangan, klik ganda dan unload. Tiga command, 28 ID mobile. |
-| JF-T05 | passed | Claude Sonnet, ditinjau. 61 tes di `tests/journal-tick.test.ts`; mengetik bertambah sekitar 1,2 µs per transaksi pada 5.000 baris. Obsidian 1.16.2: klik, command, undo, dua pane dan perubahan luar sesuai. Klik asli pada pane tidak aktif belum diuji. |
+| JF-T05 | passed | Claude Sonnet, ditinjau. 61 tes di `tests/journal-tick.test.ts`; mengetik bertambah sekitar 1,2 µs per transaksi pada 5.000 baris. Obsidian 1.16.2: klik asli termasuk pane tidak aktif, command, undo, dua pane dan perubahan luar sesuai. |
 | JF-T06 | running | Dikerjakan Claude Sonnet. |
 | JF-T07 | passed | DeepSeek V4.1 Flash Free, ditinjau. Default baru di `tests/settings.test.ts`; preset tersimpan tetap utuh, field yang hilang mengikuti default. |
 | JF-END | pending | — |
