@@ -147,6 +147,7 @@ describe("settings defaults and migrations", () => {
 			expect(settings.writingMode.noteModes).toEqual({
 				"Drafts/Chapter 1.md": "idea",
 				"Drafts/Chapter 2.md": "none",
+				"Unknown.md": "unknown",
 			});
 			settings.writingMode.noteModes["Drafts/Chapter 1.md"] = "editing";
 			expect(noteModes["Drafts/Chapter 1.md"]).toBe("idea");

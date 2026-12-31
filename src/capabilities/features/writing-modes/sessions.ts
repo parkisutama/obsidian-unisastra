@@ -66,10 +66,12 @@ export class WritingModeSessions {
 			}
 			const settings = this.settings().writingMode;
 			const baseline = previous?.baseline ?? { mode: settings.activeMode, effects: null };
-			const saved =
+			const stored =
 				settings.rememberNotes && Object.hasOwn(settings.noteModes, target.file.path)
 					? settings.noteModes[target.file.path]
 					: undefined;
+			const known = stored === "none" || (stored && Object.hasOwn(settings.presets, stored));
+			const saved = known ? stored : undefined;
 			const active = saved ? this.snapshot(saved) : baseline;
 			const session: Session = { target, active, baseline, origin: saved ? "saved" : "default" };
 			this.sessions.set(target.leaf, session);

@@ -597,8 +597,9 @@ function normalizeNoteModes(value: unknown): Record<string, WritingMode> {
 				!path.includes("\0") &&
 				!/^[a-z]:\//i.test(path) &&
 				path.split("/").every((part) => part.trim() && part !== "." && part !== "..") &&
-				(mode === "none" ||
-					(typeof mode === "string" && Object.hasOwn(DEFAULT_SETTINGS.writingMode.presets, mode)))
+				// Unknown modes may come from a newer version; sessions skip them, saving keeps them.
+				typeof mode === "string" &&
+				mode !== ""
 			);
 		}),
 	);

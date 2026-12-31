@@ -80,3 +80,11 @@ it("restores the original baseline after consecutive daily notes and honors save
 	await Promise.resolve();
 	expect(sessions.current(e)).toBe("editing");
 });
+
+it("ignores a saved mode this version does not know", () => {
+	const { open, sessions, settings, apply } = fixture();
+	settings.writingMode.rememberNotes = true;
+	settings.writingMode.noteModes = { "a.md": "journaling", "b.md": "toString" } as never;
+	for (const path of ["a.md", "b.md"]) expect(sessions.current(open(path))).toBe("none");
+	expect(apply).not.toHaveBeenCalled();
+});
