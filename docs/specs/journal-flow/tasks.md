@@ -23,7 +23,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JF-T02 | passed | Claude Sonnet, ditinjau. 103 tes di `tests/journal-flow.test.ts`: siklus penuh, satu undo, semua penolakan, prompt basi. Sub-poin kosong tidak menjadi heading di Obsidian 1.16.2. |
 | JF-T03 | running | Dikerjakan Claude Sonnet. |
 | JF-T04 | running | Dikerjakan Claude Sonnet. |
-| JF-T05 | running | Dikerjakan Claude Sonnet. |
+| JF-T05 | passed | Claude Sonnet, ditinjau. 61 tes di `tests/journal-tick.test.ts`; mengetik bertambah sekitar 1,2 µs per transaksi pada 5.000 baris. Klik dan command di Obsidian belum diuji, masuk JF-END. |
 | JF-T06 | pending | — |
 | JF-T07 | passed | DeepSeek V4.1 Flash Free, ditinjau. Default baru di `tests/settings.test.ts`; preset tersimpan tetap utuh, field yang hilang mengikuti default. |
 | JF-END | pending | — |

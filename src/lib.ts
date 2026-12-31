@@ -6,6 +6,7 @@
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { Notice, type Plugin, type TAbstractFile } from "obsidian";
+import { createJournalTickExtension } from "@/cm6/journal-tick";
 import {
 	getFirstChild,
 	getNextSibling,
@@ -44,6 +45,7 @@ import {
 import { coreSource } from "./capabilities/features/journaling/core";
 import { journalDockActions } from "./capabilities/features/journaling/dock-actions";
 import { navigatorSource } from "./capabilities/features/journaling/navigator";
+import { journalTickAllowed } from "./capabilities/features/journaling/tick";
 import type RestoreCursorPosition from "./capabilities/features/restore-cursor-position/restore-cursor-position";
 import { ToolbarController } from "./capabilities/features/toolbar/controller";
 import { syncToolbarCompatibility } from "./capabilities/features/toolbar/settings";
@@ -138,6 +140,7 @@ export default class UnisastraCore {
 			createBlockIdHiderPlugin(this),
 			createFoldPersistExtension(this),
 			createToolbarSelectionExtension(this.toolbar),
+			createJournalTickExtension(journalTickAllowed(this)),
 			createUnisastraViewPlugin(this),
 			createShowWhitespaceExtension(),
 			createOutlinerExtension(this.settings.outliner, (view, pos) =>
