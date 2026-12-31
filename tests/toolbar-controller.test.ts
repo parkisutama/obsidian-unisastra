@@ -17,7 +17,8 @@ vi.mock("obsidian", () => ({
 		}
 	},
 	Platform: { isMobile: false, isDesktop: true },
-	setIcon: () => {},
+	setIcon: (el: { setAttribute: (k: string, v: string) => void }, icon: string) =>
+		el.setAttribute("data-icon", icon),
 }));
 
 import {
@@ -168,6 +169,7 @@ function fixture(docs = [new FakeDocument()]) {
 		flush,
 		frontmatter,
 		menuRows,
+		activeView: () => active,
 		modes,
 		selectionBars,
 		settings,
@@ -645,6 +647,142 @@ describe("TB-AC-07 lifecycle", () => {
 		f.flush();
 		expect(a.container.children).toHaveLength(0);
 		expect(f.docs[0]?.frames.size).toBe(0);
+	});
+});
+
+describe("TB-04 focus button", () => {
+	function focusFixture(docs?: FakeDocument[]) {
+		const f = fixture(docs);
+		let owner: Document | null = null;
+		const listeners = new Set<() => void>();
+		const log: string[] = [];
+		const set = (next: Document | null) => {
+			owner = next;
+			for (const listener of [...listeners]) listener();
+		};
+		let entered: unknown = null;
+		const focus = {
+			get focusedDocument() {
+				return owner;
+			},
+			enableFocusMode: () => {
+				entered = f.activeView();
+				log.push("enter");
+				set(f.activeView()?.dom.ownerDocument ?? null);
+			},
+			disableFocusMode: () => {
+				log.push("leave");
+				set(null);
+			},
+			onChange: (listener: () => void) => {
+				listeners.add(listener);
+				return () => listeners.delete(listener);
+			},
+		};
+		f.controller.setFocusControl(focus);
+		return { ...f, entered: () => entered, focus, listeners, log, set };
+	}
+	const button = (a: { dock: () => FakeElement }) =>
+		a.dock().find(`${ROOT}-focus-btn`)[0] as FakeElement;
+	const state = (a: { dock: () => FakeElement }) => [
+		button(a).attributes.get("aria-label"),
+		button(a).attributes.get("aria-pressed"),
+		button(a).attributes.get("data-icon"),
+	];
+	const OFF = ["Enter writing focus", "false", "maximize"];
+	const ON = ["Leave writing focus", "true", "minimize"];
+
+	it("sits after the mode picker, outside the actions, on the dock only", () => {
+		const f = focusFixture();
+		const a = f.editor();
+		a.activate();
+		f.flush();
+		expect(a.dock().children[1]).toBe(button(a));
+		expect(button(a).tabIndex).toBe(0);
+		expect(state(a)).toEqual(OFF);
+		expect(f.selectionBars()[0]?.find(`${ROOT}-focus-btn`)).toHaveLength(0);
+	});
+
+	it("follows focus that starts or ends anywhere else", () => {
+		const f = focusFixture();
+		const a = f.editor();
+		f.flush();
+		f.set(a.doc as unknown as Document);
+		f.flush();
+		expect(state(a)).toEqual(ON);
+		f.set(null);
+		f.flush();
+		expect(state(a)).toEqual(OFF);
+	});
+
+	it("activates an inactive pane first, toggles, and returns focus to its editor", () => {
+		const f = focusFixture();
+		const a = f.editor();
+		const b = f.editor();
+		a.activate();
+		f.flush();
+		button(b).focus();
+		button(b).fire("keydown", { key: "Enter" });
+		f.flush();
+		expect(f.entered()).toBe(b.view);
+		expect(b.cm.focus).toHaveBeenCalled();
+		expect(a.cm.focus).not.toHaveBeenCalled();
+		// One window, one state: both docks offer the way out.
+		expect([state(a), state(b)]).toEqual([ON, ON]);
+		expect([b.text(), undoDepth(b.cm.state), f.modes.size]).toEqual(["hello", 0, 0]);
+		expect(b.cm.state.selection.main.to).toBe(5);
+
+		button(a).click();
+		f.flush();
+		expect(f.log).toEqual(["enter", "leave"]);
+		expect(f.activeView()).toBe(a.view);
+		expect([state(a), state(b)]).toEqual([OFF, OFF]);
+	});
+
+	it("moves focus to this window when a popout owns it", () => {
+		const f = focusFixture([new FakeDocument(), new FakeDocument()]);
+		const [main, popout] = f.docs as [FakeDocument, FakeDocument];
+		const a = f.editor("main", main);
+		const b = f.editor("popout", popout);
+		f.flush();
+		button(b).click();
+		f.flush();
+		expect([state(a), state(b)]).toEqual([OFF, ON]);
+		button(a).click();
+		f.flush();
+		expect(f.log).toEqual(["enter", "leave", "enter"]);
+		expect(f.entered()).toBe(a.view);
+		expect([state(a), state(b)]).toEqual([ON, OFF]);
+	});
+
+	it.each(["panel", "unibody"] as const)(
+		"works in a peeking %s dock while typing under Hemingway",
+		(dockStyle) => {
+			const f = focusFixture();
+			f.settings.toolbar.dockStyle = dockStyle;
+			f.settings.hemingwayMode.isHemingwayModeEnabled = true;
+			const a = f.editor();
+			f.controller.notifyTyping(a.view);
+			f.flush();
+			expect(a.dock().classes()).toContain(PEEK);
+			expect(button(a).attributes.get("aria-disabled")).toBeUndefined();
+			button(a).click();
+			f.flush();
+			expect(state(a)).toEqual(ON);
+		},
+	);
+
+	it("does nothing from a dropped dock and stops listening on unload", () => {
+		const f = focusFixture();
+		const a = f.editor();
+		f.flush();
+		const stale = button(a);
+		f.controller.destroy();
+		stale.click();
+		f.set(a.doc as unknown as Document);
+		expect(f.log).toEqual([]);
+		expect(f.listeners.size).toBe(0);
+		expect(a.doc.frames.size).toBe(0);
 	});
 });
 

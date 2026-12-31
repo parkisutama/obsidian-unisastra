@@ -165,3 +165,64 @@ describe("Writing Focus window ownership", () => {
 		expect(main.win.electron.remote.getCurrentWindow).not.toHaveBeenCalled();
 	});
 });
+
+describe("Writing Focus change notifications (TB-04)", () => {
+	function observed() {
+		const f = fixture();
+		const seen: Array<[boolean, boolean]> = [];
+		const unsubscribe = f.focus.onChange(() => {
+			seen.push([f.focus.focusedDocument !== null, f.main.classes.has(focusClass)]);
+		});
+		return { ...f, seen, unsubscribe };
+	}
+	const entered: [boolean, boolean] = [true, true];
+	const left: [boolean, boolean] = [false, false];
+
+	it("names the owning document and notifies once per change, after the classes", () => {
+		const { main, focus, seen } = observed();
+		expect(focus.focusedDocument).toBeNull();
+		focus.disableFocusMode();
+		expect(seen).toEqual([]);
+		focus.toggleFocusMode();
+		focus.enableFocusMode();
+		expect(focus.focusedDocument).toBe(main.doc);
+		focus.toggleFocusMode();
+		expect(seen).toEqual([entered, left]);
+	});
+
+	it.each([
+		[
+			"system leave-full-screen",
+			(f: ReturnType<typeof fixture>) => {
+				f.main.listeners.get("leave-full-screen")?.();
+			},
+		],
+		[
+			"layout change",
+			(f: ReturnType<typeof fixture>) => {
+				f.leaves.shift();
+				f.workspaceListeners.get("layout-change")?.();
+			},
+		],
+		[
+			"window close",
+			(f: ReturnType<typeof fixture>) => {
+				f.workspaceListeners.get("window-close")?.(null, f.main.win);
+			},
+		],
+		["dispose", (f: ReturnType<typeof fixture>) => f.focus.dispose()],
+	])("notifies when %s ends focus", (_name, end) => {
+		const f = observed();
+		f.focus.enableFocusMode();
+		end(f);
+		expect(f.focus.focusedDocument).toBeNull();
+		expect(f.seen).toEqual([entered, left]);
+	});
+
+	it("stops notifying after unsubscribe", () => {
+		const { focus, seen, unsubscribe } = observed();
+		unsubscribe();
+		focus.enableFocusMode();
+		expect(seen).toEqual([]);
+	});
+});

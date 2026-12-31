@@ -115,6 +115,9 @@ export default class UnisastraCore {
 		// Features must be loaded first!
 		this.features = getFeatures(this);
 		this.commands = getCommands(this);
+		this.toolbar.setFocusControl(
+			(this.commands["writing-focus"] as WritingFocusCommand).writingFocus,
+		);
 
 		this.editorExtensions = [
 			writingModeEffects,

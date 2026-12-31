@@ -19,6 +19,13 @@ export interface OptionalActionView {
 	readonly icon: string;
 	readonly label: string;
 }
+/** The existing Writing Focus, supplied by composition; the toolbar stores no state of its own. */
+export interface DockFocus {
+	readonly focusedDocument: Document | null;
+	disableFocusMode: () => void;
+	enableFocusMode: () => void;
+	onChange: (listener: () => void) => () => void;
+}
 export interface SurfaceModel {
 	readonly callouts: readonly ToolbarCalloutOption[];
 	/** Dock bounds the selection toolbar has to avoid. */
@@ -27,6 +34,8 @@ export interface SurfaceModel {
 	readonly docked: boolean;
 	/** False hides the actions of an auto-hiding dock; the mode picker stays. */
 	readonly expanded: boolean;
+	/** This dock's window is in writing focus. */
+	readonly focused: boolean;
 	readonly headingLevel: number;
 	/** Full stored order, including optional actions that are unavailable right now. */
 	readonly items: readonly ToolbarActionId[];
@@ -50,6 +59,7 @@ export interface SurfaceHost {
 	reportDock: (event: "leave" | "reveal", held: boolean) => void;
 	runOptional: (id: OptionalActionId) => void;
 	selectMode: (mode: WritingMode) => void;
+	toggleFocus: () => void;
 	togglePin: () => void;
 }
 export interface ToolbarSurface {

@@ -33,7 +33,20 @@ const hiddenWorkspaceSplitClass = "unisastra-writing-focus-hidden-split";
 export class WritingFocus {
 	private restoreOwner: ((exitFullscreen: boolean) => void) | null = null;
 
+	private ownerDoc: Document | null = null;
+	private readonly listeners = new Set<() => void>();
+
 	constructor(private readonly tm: UnisastraCore) {}
+
+	/** The document in writing focus, so other controls never keep their own copy of the state. */
+	get focusedDocument(): Document | null {
+		return this.ownerDoc;
+	}
+
+	onChange(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	}
 
 	enableFocusMode(): void {
 		if (this.restoreOwner) {
@@ -113,6 +126,8 @@ export class WritingFocus {
 		if (!wasFullscreen) {
 			fullscreen?.setFullScreen(true);
 		}
+		this.ownerDoc = ownerDocument;
+		this.notify();
 	}
 
 	disableFocusMode(): void {
@@ -129,7 +144,18 @@ export class WritingFocus {
 
 	private restore(exitFullscreen: boolean): void {
 		const restoreOwner = this.restoreOwner;
+		if (!restoreOwner) {
+			return;
+		}
 		this.restoreOwner = null;
-		restoreOwner?.(exitFullscreen);
+		this.ownerDoc = null;
+		restoreOwner(exitFullscreen);
+		this.notify();
+	}
+
+	private notify(): void {
+		for (const listener of this.listeners) {
+			listener();
+		}
 	}
 }

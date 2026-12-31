@@ -23,6 +23,7 @@ import { executeToolbarAction, type ToolbarTarget } from "./executor";
 import { hudSegments } from "./hud";
 import { TOOLBAR_ITEMS, type ToolbarItemId, toolbarActive } from "./settings";
 import type {
+	DockFocus,
 	OptionalActionId,
 	OptionalActionView,
 	SurfaceFactory,
@@ -75,6 +76,8 @@ export class ToolbarController {
 	private disposed = false;
 	private factory: SurfaceFactory | null = null;
 	private optional: OptionalActions = {};
+	private focus: DockFocus | null = null;
+	private unsubscribeFocus: (() => void) | null = null;
 	private readonly tm: UnisastraCore;
 	constructor(tm: UnisastraCore) {
 		this.tm = tm;
@@ -96,6 +99,12 @@ export class ToolbarController {
 	}
 	optionalActions(): OptionalActions {
 		return this.optional;
+	}
+	setFocusControl(focus: DockFocus): void {
+		this.unsubscribeFocus?.();
+		this.focus = focus;
+		this.unsubscribeFocus = focus.onChange(() => this.scheduleAll());
+		this.refresh();
 	}
 	load(): void {
 		const workspace = this.tm.plugin.app.workspace;
@@ -433,6 +442,7 @@ export class ToolbarController {
 			dockRect: null,
 			dockStyle: toolbar.dockStyle,
 			expanded: toolbar.dockAlwaysVisible || entry.expanded,
+			focused: this.focus?.focusedDocument === entry.doc,
 			headingLevel: detectHeadingLevel(doc.lineAt(selection.main.head).text),
 			items: toolbar.actionsByMode[mode],
 			locked,
@@ -489,6 +499,13 @@ export class ToolbarController {
 		const { tm } = this;
 		const { view } = entry;
 		const usable = () => alive() && !this.disposed && tm.writingModeContext.validate(target);
+		const activate = () => {
+			// Using a dock is an explicit choice of its editor, even when another pane has focus.
+			if (tm.writingModeContext.captureActive() !== target) {
+				tm.plugin.app.workspace.setActiveLeaf(target.leaf, { focus: false });
+			}
+			this.setActive(entry.doc, view);
+		};
 		return {
 			doc: entry.doc,
 			kind,
@@ -497,11 +514,7 @@ export class ToolbarController {
 				if (!usable()) {
 					return null;
 				}
-				// Using a dock is an explicit choice of its editor, even when another pane has focus.
-				if (tm.writingModeContext.captureActive() !== target) {
-					tm.plugin.app.workspace.setActiveLeaf(target.leaf, { focus: false });
-				}
-				this.setActive(entry.doc, view);
+				activate();
 				return this.target(view);
 			},
 			execute: (action, captured) => {
@@ -552,6 +565,22 @@ export class ToolbarController {
 					this.schedule(entry);
 					view.focus();
 				}
+			},
+			toggleFocus: () => {
+				const { focus } = this;
+				if (!(usable() && focus)) {
+					return;
+				}
+				activate();
+				const owner = focus.focusedDocument;
+				// Another window's focus is left first; this window's own is only left.
+				if (owner) {
+					focus.disableFocusMode();
+				}
+				if (owner !== entry.doc) {
+					focus.enableFocusMode();
+				}
+				view.focus();
 			},
 			togglePin: () => {
 				if (alive()) {
@@ -666,6 +695,7 @@ export class ToolbarController {
 	}
 	destroy(): void {
 		this.disposed = true;
+		this.unsubscribeFocus?.();
 		for (const entry of this.editors.values()) {
 			this.dropSurfaces(entry);
 		}

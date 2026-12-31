@@ -86,7 +86,7 @@ ditambah sampai seluruhnya tertangkap.
 | TB-T06 | passed | Penutupan popout, detach, pergantian file, unload, editor yang pindah window, frame bersama dan interval. |
 | TB-T07 | blocked: QA native | `commands.test.ts`: tepat 21 ID, checking tanpa edit, guard target dan platform. Perbaikan review: command mode juga mematuhi pengaturan platform. |
 | TB-T08 | passed | Baseline, current state, status dan panduan workspace diperbarui. `CHANGELOG.md` dibuat Release Please dari judul PR, jadi tidak diedit. |
-| TB-T09 | pending | Menunggu JM-T10 dan JM-T11, karena keduanya mengubah `toolbar/controller.ts`. |
+| TB-T09 | passed | Dikerjakan Claude Sonnet. `writing-focus.test.ts` dan `toolbar-controller.test.ts`: tombol mengikuti setiap jalur mulai dan akhir fokus, pane tidak aktif, dua dock satu jendela, popout, dock peek dan Hemingway. Semua dock di jendela yang fokus menampilkan tombol keluar. |
 | TB-T10 | pending | — |
 | TB-END | blocked: QA mobile dan popout | `pnpm run verify` keluar 0 setelah commit dan perbaikan review (461 tes, 20 conformance). Acceptance native desktop, popout dan mobile belum dijalankan. Maintainer menyatakan uji desktop di `univault` aman pada 31 Desember 2026, tanpa rincian per skenario, dan meminta 04 dilanjutkan. Popout dan mobile belum dilaporkan. |
 

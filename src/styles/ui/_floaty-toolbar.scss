@@ -58,7 +58,8 @@
 			box-shadow: none;
 			pointer-events: none;
 
-			.unisastra-floaty-toolbar-mode-picker {
+			.unisastra-floaty-toolbar-mode-picker,
+			.unisastra-floaty-toolbar-focus-btn {
 				background-color: var(--background-primary);
 				pointer-events: auto;
 			}

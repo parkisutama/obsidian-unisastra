@@ -15,7 +15,7 @@ export class WritingFocusCommand extends ToggleCommand {
 	readonly commandKey = "writing-focus";
 	readonly commandTitle = "writing focus";
 
-	private readonly writingFocus = new WritingFocus(this.tm);
+	readonly writingFocus = new WritingFocus(this.tm);
 
 	dispose(): void {
 		this.writingFocus.dispose();

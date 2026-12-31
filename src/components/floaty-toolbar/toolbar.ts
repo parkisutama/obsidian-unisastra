@@ -414,10 +414,14 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 	setIcon(pin, "pin");
 	activatable(pin, docked ? "Turn off dock" : "Show or hide dock", () => host.togglePin());
 
+	// Outside the reorderable actions, so the way out of full screen survives peek and Hemingway.
+	const focusButton = element(`${BASE}-button ${BASE}-focus-btn`);
+	activatable(focusButton, "Enter writing focus", () => host.toggleFocus());
+
 	const actions = element(`${BASE}-actions`);
 	if (docked) {
 		mount.classList.add(`${DOCK_CLASS}-host`);
-		root.append(picker.trigger);
+		root.append(picker.trigger, focusButton);
 	}
 	root.append(actions);
 	mount.appendChild(root);
@@ -435,6 +439,18 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			addItem(id, button);
 		}
 		return button;
+	}
+	let focused: boolean | null = null;
+	function applyFocus(next: boolean): void {
+		if (next === focused) {
+			return;
+		}
+		focused = next;
+		const label = next ? "Leave writing focus" : "Enter writing focus";
+		focusButton.setAttribute("aria-label", label);
+		focusButton.title = label;
+		focusButton.setAttribute("aria-pressed", String(next));
+		setIcon(focusButton, next ? "minimize" : "maximize");
 	}
 	let layout = "";
 	function applyItems(next: SurfaceModel): void {
@@ -481,6 +497,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			}
 			if (docked) {
 				const label = next.modes.find(({ mode }) => mode === next.mode)?.label ?? next.mode;
+				applyFocus(next.focused);
 				picker.content.textContent = label;
 				picker.trigger.setAttribute("aria-label", `Writing mode: ${label}`);
 				root.classList.toggle(`${DOCK_CLASS}-unibody`, next.dockStyle === "unibody");
