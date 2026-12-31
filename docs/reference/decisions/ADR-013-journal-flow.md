@@ -1,6 +1,6 @@
 # ADR-013: Keadaan alur jurnal dibaca dari Markdown
 
-- Status: Accepted (2027-01-01, belum diimplementasikan)
+- Status: Accepted (2027-01-01, diimplementasikan)
 - Acuan [JF-01–09](../../specs/journal-flow/spec.md) dan [ADR-011](ADR-011-journaling.md)
 
 ## Konteks

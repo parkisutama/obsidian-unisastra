@@ -17,6 +17,12 @@ const SOURCES: Record<JournalingSettings["source"], string> = {
 	auto: "Automatic (core and Navigator)",
 };
 
+const AUTO_TIME: Record<JournalingSettings["autoTime"], string> = {
+	off: "Off",
+	desktop: "On desktop",
+	all: "On all devices",
+};
+
 export function renderJournalingSettings(container: HTMLElement, tm: UnisastraCore): void {
 	const journaling = tm.settings.journaling;
 	const fields: TextComponent[] = [];
@@ -52,6 +58,16 @@ export function renderJournalingSettings(container: HTMLElement, tm: UnisastraCo
 		.addToggle((toggle) => {
 			toggle.toggleEl.setAttribute("aria-label", "Auto-detect daily notes");
 			toggle.setValue(journaling.autoDetect).onChange((value) => change("autoDetect", value));
+		});
+	new Setting(container)
+		.setName("Automatic time")
+		.setDesc("Adds the time when you start typing in an empty bullet of today's journal.")
+		.addDropdown((dropdown) => {
+			for (const [value, label] of Object.entries(AUTO_TIME)) dropdown.addOption(value, label);
+			dropdown.selectEl.setAttribute("aria-label", "Automatic time");
+			dropdown
+				.setValue(journaling.autoTime)
+				.onChange((value) => change("autoTime", value as JournalingSettings["autoTime"]));
 		});
 	new Setting(container)
 		.setName("Daily note source")

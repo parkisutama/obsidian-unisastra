@@ -162,12 +162,14 @@ export interface WritingModeSettings {
 }
 
 const JOURNAL_SOURCES = ["custom", "core", "navigator", "auto"] as const;
+const AUTO_TIME = ["off", "desktop", "all"] as const;
 
 export interface JournalingSettings {
 	source: (typeof JOURNAL_SOURCES)[number];
 	folder: string;
 	pattern: string;
 	autoDetect: boolean;
+	autoTime: (typeof AUTO_TIME)[number];
 }
 
 export interface UnisastraSettings {
@@ -308,6 +310,8 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 		folder: "Daily",
 		pattern: "YYYY-MM-DD",
 		autoDetect: false,
+		// Mobile waits for JF-A5 on real keyboards.
+		autoTime: "desktop",
 	},
 	showWhitespace: {
 		isShowWhitespaceEnabled: false,
@@ -641,6 +645,7 @@ function normalizeJournalingSettings(value: unknown): JournalingSettings {
 		folder: typeof stored.folder === "string" ? stored.folder : fallback.folder,
 		pattern: typeof stored.pattern === "string" ? stored.pattern : fallback.pattern,
 		autoDetect: typeof stored.autoDetect === "boolean" ? stored.autoDetect : fallback.autoDetect,
+		autoTime: AUTO_TIME.find((value) => value === stored.autoTime) ?? fallback.autoTime,
 	};
 }
 

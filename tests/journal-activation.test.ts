@@ -710,6 +710,15 @@ describe("Journaling settings", () => {
 				"navigator",
 				"auto",
 			]);
+			expect(row("Automatic time").desc).toBe(
+				"Adds the time when you start typing in an empty bullet of today's journal.",
+			);
+			expect(control("Automatic time").value).toBe("desktop");
+			expect(control("Automatic time").options).toEqual([
+				["off", "Off"],
+				["desktop", "On desktop"],
+				["all", "On all devices"],
+			]);
 			expect(control("Daily note folder").value).toBe("Daily");
 			expect(control("Daily note pattern").value).toBe("YYYY-MM-DD");
 			expect(row("Daily note preview").desc).toBe("Today's daily note: Daily/2027-01-01.md");
@@ -728,14 +737,16 @@ describe("Journaling settings", () => {
 		control("Daily note source").change("auto");
 		control("Daily note folder").change("Journal");
 		control("Daily note pattern").change("YYYY/MM/DD");
+		control("Automatic time").change("off");
 		expect(settings.journaling).toEqual({
 			autoDetect: true,
 			source: "auto",
 			folder: "Journal",
 			pattern: "YYYY/MM/DD",
+			autoTime: "off",
 		});
-		expect(tm.redetectDailyNotes).toHaveBeenCalledTimes(4);
-		expect(tm.saveSettings).toHaveBeenCalledTimes(4);
+		expect(tm.redetectDailyNotes).toHaveBeenCalledTimes(5);
+		expect(tm.saveSettings).toHaveBeenCalledTimes(5);
 	});
 
 	it("explains an incomplete pattern in text and keeps what was typed", () => {

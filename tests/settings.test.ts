@@ -663,7 +663,13 @@ describe("settings defaults and migrations", () => {
 describe("JM-01 journaling settings", () => {
 	const load = (data: unknown) =>
 		applyStartupMigrations(data as never, createVault(), "plugins/unisastra");
-	const defaults = { source: "custom", folder: "Daily", pattern: "YYYY-MM-DD", autoDetect: false };
+	const defaults = {
+		source: "custom",
+		folder: "Daily",
+		pattern: "YYYY-MM-DD",
+		autoDetect: false,
+		autoTime: "desktop",
+	};
 	const recipe = DEFAULT_SETTINGS.writingMode.presets.editing;
 
 	it("adds the preset and group to old data without altering it or activating anything", async () => {
@@ -719,6 +725,7 @@ describe("JM-01 journaling settings", () => {
 			folder: "timeline/journal",
 			pattern: "YYYY/YYYY-MM-DD",
 			autoDetect: true,
+			autoTime: "all",
 		};
 		const custom = { ...recipe, typewriter: true };
 		const loaded = await load({
@@ -744,5 +751,31 @@ describe("JM-01 journaling settings", () => {
 		const loaded = await load({ general: {} });
 		loaded.journaling.folder = "Changed";
 		expect(DEFAULT_SETTINGS.journaling).toEqual(defaults);
+	});
+});
+
+describe("journaling.autoTime", () => {
+	const load = (journaling?: Record<string, unknown>) =>
+		applyStartupMigrations(
+			{ general: {}, journaling } as unknown as Partial<UnisastraSettings>,
+			createVault(),
+			"plugins/unisastra",
+		);
+	const stored = { source: "core", folder: "J", pattern: "DD", autoDetect: true };
+
+	it("defaults to desktop for fresh and older data", async () => {
+		expect((await load()).journaling.autoTime).toBe("desktop");
+		expect((await load(stored)).journaling).toEqual({ ...stored, autoTime: "desktop" });
+	});
+
+	it.each(["off", "desktop", "all"])("keeps %s", async (autoTime) => {
+		expect((await load({ ...stored, autoTime })).journaling).toEqual({ ...stored, autoTime });
+	});
+
+	it.each([true, "mobile", null, 1])("falls back from %j", async (autoTime) => {
+		expect((await load({ ...stored, autoTime })).journaling).toEqual({
+			...stored,
+			autoTime: "desktop",
+		});
 	});
 });
