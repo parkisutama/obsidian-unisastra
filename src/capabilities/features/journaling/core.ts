@@ -19,10 +19,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 function defaultFolder(app: App): { ok: true; folder: string } | { ok: false; reason: string } {
 	try {
-		return { ok: true, folder: app.fileManager.getNewFileParent("").path };
+		const { path } = app.fileManager.getNewFileParent("");
+		if (typeof path === "string") return { ok: true, folder: path };
 	} catch {
-		return { ok: false, reason: CORE_FOLDER_UNAVAILABLE };
+		// Reported below, like a folder of the wrong shape.
 	}
+	return { ok: false, reason: CORE_FOLDER_UNAVAILABLE };
 }
 
 export function coreConfig(app: App): DailyConfig {
