@@ -19,11 +19,11 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 
 | ID | Status | Bukti |
 | --- | --- | --- |
-| JF-T01 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
-| JF-T02 | pending | — |
+| JF-T01 | passed | DeepSeek V4.1 Flash Free, ditinjau. 61 tes di `tests/journal-day.test.ts`; 5.000 baris sekitar 5–17 ms. Frontmatter, kode atau komentar yang tidak ditutup ditolak. |
+| JF-T02 | running | Dikerjakan Claude Sonnet. |
 | JF-T03 | pending | — |
 | JF-T04 | pending | — |
 | JF-T05 | pending | — |
 | JF-T06 | pending | — |
-| JF-T07 | pending | — |
+| JF-T07 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
 | JF-END | pending | — |

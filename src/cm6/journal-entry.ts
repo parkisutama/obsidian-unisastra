@@ -60,7 +60,7 @@ const OPAQUE_BLOCKS = [
 const CHECKBOX_RE = /^\[([^\]])\](?=[ \t])/u;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?:–([01]\d|2[0-3]):([0-5]\d))?(?= |$)/;
 
-interface Item {
+export interface Item {
 	/** Line number of the bullet */
 	first: number;
 	/** Last non-blank line of the subtree */
@@ -73,7 +73,7 @@ interface Item {
 	ambiguous: boolean;
 }
 
-interface Line {
+export interface Line {
 	item: Item | null;
 	/** Identifies the code block holding the line, so selections can be compared */
 	code: number | null;
@@ -137,6 +137,7 @@ function frontmatterEnd(doc: Text): number {
 class Scanner {
 	/** 1-based, like Text line numbers */
 	readonly lines: Line[] = [{ item: null, code: null, front: false, ambiguous: false }];
+	unclosed: "code" | "opaque" | null = null;
 	private readonly stack: Item[] = [];
 	private blanks: number[] = [];
 	private block: Block | null = null;
@@ -156,6 +157,7 @@ class Scanner {
 			}
 		}
 		if (this.block) {
+			this.unclosed = this.block.code ? "code" : "opaque";
 			this.abandonBlock(number);
 		}
 		this.popWhile(() => true);
@@ -420,14 +422,26 @@ class Scanner {
 // ---- Queries ----
 
 function scan(doc: Text, tabSize: number): Line[] {
-	return new Scanner(tabSize).scan(doc);
+	return scanJournalLines(doc, tabSize).lines;
+}
+
+export interface JournalLineScan {
+	lines: Line[];
+	/** An unclosed fence or comment left open at the end of the document */
+	unclosed: "code" | "opaque" | null;
+}
+
+export function scanJournalLines(doc: Text, tabSize: number): JournalLineScan {
+	const scanner = new Scanner(tabSize);
+	const lines = scanner.scan(doc);
+	return { lines, unclosed: scanner.unclosed };
 }
 
 function clamp(doc: Text, pos: number): number {
 	return Math.max(0, Math.min(pos, doc.length));
 }
 
-interface Token {
+export interface Token {
 	indent: string;
 	marker: [number, number];
 	checkbox: { from: number; state: string } | null;
@@ -438,7 +452,7 @@ interface Token {
 }
 
 /** Offsets are relative to the line start */
-function readToken(source: string): Token | null {
+export function readJournalLineToken(source: string): Token | null {
 	const indent = source.slice(0, source.length - source.trimStart().length);
 	const marker = MARKER_RE.exec(source.slice(indent.length));
 	if (!marker) {
@@ -471,7 +485,7 @@ function readToken(source: string): Token | null {
 /** The nearest timed item at or above `item` */
 function timedAncestor(doc: Text, item: Item | null): { item: Item; token: Token } | null {
 	for (let current = item; current; current = current.parent) {
-		const token = readToken(doc.line(current.first).text);
+		const token = readJournalLineToken(doc.line(current.first).text);
 		if (token) {
 			return { item: current, token };
 		}
@@ -524,22 +538,27 @@ export function resolveJournalEntry(
 		return reject("spans-entries");
 	}
 
-	const lineFrom = bounds.from;
-	const range = ([a, b]: [number, number]) => ({ from: lineFrom + a, to: lineFrom + b });
 	return {
 		ok: true,
-		entry: {
-			...bounds,
-			indent: token.indent,
-			marker: range(token.marker),
-			checkbox: token.checkbox && {
-				...range([token.checkbox.from, token.checkbox.from + token.checkbox.state.length + 2]),
-				state: token.checkbox.state,
-			},
-			time: { ...range(token.time), start: token.start, end: token.end },
-			contentFrom: lineFrom + token.contentFrom,
-			lineTo: doc.line(item.first).to,
+		entry: journalEntryFromItem(doc, item, token),
+	};
+}
+
+export function journalEntryFromItem(doc: Text, item: Item, token: Token): JournalEntry {
+	const lineFrom = doc.line(item.first).from;
+	const range = ([a, b]: [number, number]) => ({ from: lineFrom + a, to: lineFrom + b });
+	return {
+		from: lineFrom,
+		to: doc.line(item.last).to,
+		indent: token.indent,
+		marker: range(token.marker),
+		checkbox: token.checkbox && {
+			...range([token.checkbox.from, token.checkbox.from + token.checkbox.state.length + 2]),
+			state: token.checkbox.state,
 		},
+		time: { ...range(token.time), start: token.start, end: token.end },
+		contentFrom: lineFrom + token.contentFrom,
+		lineTo: doc.line(item.first).to,
 	};
 }
 
