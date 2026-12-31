@@ -1,0 +1,184 @@
+[
+  {
+    "repository": "DietrichGebert/ponytail",
+    "source_ref": "main",
+    "path": "skills/ponytail/SKILL.md",
+    "blob_sha": "d64edd32265ba21cbf5270158f04e97d96925f27",
+    "local_path": "skills/ponytail/ponytail/SKILL.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/spec-driven-development/SKILL.md",
+    "blob_sha": "b96b9f757adcff8c71ab9da3bce638791763a8fa",
+    "local_path": "skills/agent-skills/spec-driven-development/SKILL.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/code-review-and-quality/SKILL.md",
+    "blob_sha": "24607e441094e345150cdf714bc86c11f928d987",
+    "local_path": "skills/agent-skills/code-review-and-quality/SKILL.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/planning-and-task-breakdown/SKILL.md",
+    "blob_sha": "a30ecd63ffb7009dc9b4187918fc8838c5697354",
+    "local_path": "skills/agent-skills/planning-and-task-breakdown/SKILL.md"
+  },
+  {
+    "repository": "JuliusBrussee/caveman",
+    "source_ref": "main",
+    "path": "skills/caveman/SKILL.md",
+    "blob_sha": "9a94044529e5ee1576361c891b4a271504518e6f",
+    "local_path": "skills/caveman/caveman/SKILL.md"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/systematic-debugging/SKILL.md",
+    "blob_sha": "49ac00f03e8d6cd4e5bcc231baab562530e0841d",
+    "local_path": "skills/superpowers/systematic-debugging/SKILL.md"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/verification-before-completion/SKILL.md",
+    "blob_sha": "7d45333cc4a49c57a80df6c1fe2fa777a207afbc",
+    "local_path": "skills/superpowers/verification-before-completion/SKILL.md"
+  },
+  {
+    "repository": "DietrichGebert/ponytail",
+    "source_ref": "main",
+    "path": "LICENSE",
+    "blob_sha": "715d483338cea4365f0d91a27799cf61226d6bcf",
+    "local_path": "skills/ponytail/LICENSE"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "LICENSE",
+    "blob_sha": "d67778ada6b9cda6227e9130da182c13e73c8b2e",
+    "local_path": "skills/agent-skills/LICENSE"
+  },
+  {
+    "repository": "JuliusBrussee/caveman",
+    "source_ref": "main",
+    "path": "LICENSE",
+    "blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "local_path": "skills/caveman/LICENSE"
+  },
+  {
+    "repository": "JuliusBrussee/caveman",
+    "source_ref": "main",
+    "path": "NOTICE",
+    "blob_sha": "facca3ea671d88d314156d4db7fbe536694948fa",
+    "local_path": "skills/caveman/NOTICE"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "LICENSE",
+    "blob_sha": "abf0390320aa14406af7a520b9b0739fdda9bf08",
+    "local_path": "skills/superpowers/LICENSE"
+  },
+  {
+    "repository": "JuliusBrussee/caveman",
+    "source_ref": "main",
+    "path": "skills/ultracave/SKILL.md",
+    "blob_sha": "136db7e5c8804043c5329df8f767789b7d30228f",
+    "local_path": "skills/caveman/ultracave/SKILL.md"
+  },
+  {
+    "repository": "JuliusBrussee/caveman",
+    "source_ref": "main",
+    "path": "skills/megacave/SKILL.md",
+    "blob_sha": "e26ef7305706dbc4ae4fe8a1c14a6f9fdce574bc",
+    "local_path": "skills/caveman/megacave/SKILL.md"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/systematic-debugging/root-cause-tracing.md",
+    "blob_sha": "0e72e8f9566b7ef85e814633d1feacad9d0c5868",
+    "local_path": "skills/superpowers/systematic-debugging/root-cause-tracing.md"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/systematic-debugging/defense-in-depth.md",
+    "blob_sha": "3505fb0df769b4ae1a6b52687a4f04dfaefabb3e",
+    "local_path": "skills/superpowers/systematic-debugging/defense-in-depth.md"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/systematic-debugging/condition-based-waiting.md",
+    "blob_sha": "8f08dfe34600651e502bf09e0546f987c6f250f9",
+    "local_path": "skills/superpowers/systematic-debugging/condition-based-waiting.md"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/systematic-debugging/condition-based-waiting-example.ts",
+    "blob_sha": "703a06b653160d060bbf46ab5c6e0cd7446bd592",
+    "local_path": "skills/superpowers/systematic-debugging/condition-based-waiting-example.ts"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/systematic-debugging/find-polluter.sh",
+    "blob_sha": "985f5d08ccf8a3f2d40739cfcaf4413bb24bf1cb",
+    "local_path": "skills/superpowers/systematic-debugging/find-polluter.sh"
+  },
+  {
+    "repository": "obra/superpowers",
+    "source_ref": "main",
+    "path": "skills/test-driven-development/SKILL.md",
+    "blob_sha": "46838cc9e893c06259e3bdad0fc2425b36242f15",
+    "local_path": "skills/superpowers/test-driven-development/SKILL.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/incremental-implementation/SKILL.md",
+    "blob_sha": "141010b667e6771779c1cc50a1b7d3b39ad300a3",
+    "local_path": "skills/agent-skills/incremental-implementation/SKILL.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/context-engineering/SKILL.md",
+    "blob_sha": "7c8084e595107679326e5beed531f2cd3a1a8b84",
+    "local_path": "skills/agent-skills/context-engineering/SKILL.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/planning-and-task-breakdown/references/shared/definition-of-done.md",
+    "blob_sha": "35e39f9e15f6dd0ff4725a6e5cbce7f2aa69064a",
+    "local_path": "skills/agent-skills/planning-and-task-breakdown/references/shared/definition-of-done.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/code-review-and-quality/references/shared/agent-first-clis.md",
+    "blob_sha": "b10dcb010c66f22d8db94e13e5189ca460c2cee0",
+    "local_path": "skills/agent-skills/code-review-and-quality/references/shared/agent-first-clis.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/code-review-and-quality/references/shared/security-checklist.md",
+    "blob_sha": "dbad3cc327ae035b64c762560ff779fae226ae48",
+    "local_path": "skills/agent-skills/code-review-and-quality/references/shared/security-checklist.md"
+  },
+  {
+    "repository": "addyosmani/agent-skills",
+    "source_ref": "main",
+    "path": "skills/code-review-and-quality/references/shared/performance-checklist.md",
+    "blob_sha": "81f754909440211c3a925a770abccf2da6d1d0fc",
+    "local_path": "skills/agent-skills/code-review-and-quality/references/shared/performance-checklist.md"
+  }
+]

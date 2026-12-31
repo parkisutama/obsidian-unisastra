@@ -6,7 +6,7 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": ["**", "!pnpm-lock.yaml"]
+		"includes": ["**", "!pnpm-lock.yaml", "!!skills/superpowers", "!skills/sources.json"]
 	},
 	"formatter": {
 		"indentStyle": "tab",
