@@ -67,6 +67,19 @@
 	}
 }
 
+// Only opacity changes, so nothing moves and the controls stay clickable.
+.unisastra-floaty-toolbar.unisastra-floaty-toolbar-dock {
+	transition: opacity 150ms ease;
+
+	&.unisastra-floaty-toolbar-dock-dimmed {
+		opacity: 0.25;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
 .unisastra-floaty-toolbar-dock-host {
 	position: relative;
 }

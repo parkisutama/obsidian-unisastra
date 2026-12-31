@@ -28,6 +28,8 @@ export interface DockFocus {
 }
 export interface SurfaceModel {
 	readonly callouts: readonly ToolbarCalloutOption[];
+	/** False restores a dimmed dock. */
+	readonly dimAllowed: boolean;
 	/** Dock bounds the selection toolbar has to avoid. */
 	readonly dockRect: DOMRect | null;
 	readonly dockStyle: ToolbarSettings["dockStyle"];
@@ -64,6 +66,8 @@ export interface SurfaceHost {
 }
 export interface ToolbarSurface {
 	destroy: () => void;
+	/** Fades a dock until the pointer or keyboard comes back to it; no render involved. */
+	dim: () => void;
 	rect: () => DOMRect | null;
 	update: (model: SurfaceModel) => void;
 }

@@ -50,6 +50,7 @@ export interface ToolbarSettings {
 	actionsByMode: Record<ToolbarModeId, ToolbarActionId[]>;
 	buttonOrder: ToolbarItemId[];
 	dockAlwaysVisible: boolean;
+	dockDimWhileTyping: boolean;
 	dockEnabled: boolean;
 	dockStyle: "panel" | "unibody";
 	enabled: boolean;
@@ -71,6 +72,7 @@ export const DEFAULT_TOOLBAR_SETTINGS: ToolbarSettings = {
 	enabled: false,
 	mode: "floating",
 	dockAlwaysVisible: false,
+	dockDimWhileTyping: true,
 	dockEnabled: false,
 	dockStyle: "panel",
 	selectionEnabled: false,
@@ -165,6 +167,7 @@ export function normalizeToolbarSettings(value: unknown): ToolbarSettings {
 		enabled: legacyEnabled,
 		mode: raw.mode === "dock" || (!hasIndependentFlags && legacyDock) ? "dock" : "floating",
 		dockAlwaysVisible,
+		dockDimWhileTyping: raw.dockDimWhileTyping !== false,
 		dockEnabled:
 			typeof raw.dockEnabled === "boolean" ? raw.dockEnabled : legacyEnabled && legacyDock,
 		dockStyle: raw.dockStyle === "unibody" ? "unibody" : "panel",

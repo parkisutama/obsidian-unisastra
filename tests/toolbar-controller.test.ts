@@ -346,6 +346,7 @@ describe("TB-02 mode picker and auto-hide", () => {
 			instance.update({ docChanged: true, transactions: [tr] });
 		};
 		edit("input.toolbar");
+		edit("input.journal");
 		expect(controller.notifyTyping).not.toHaveBeenCalled();
 		edit("input.type");
 		expect(controller.notifyTyping).toHaveBeenCalledTimes(1);
@@ -783,6 +784,150 @@ describe("TB-04 focus button", () => {
 		expect(f.log).toEqual([]);
 		expect(f.listeners.size).toBe(0);
 		expect(a.doc.frames.size).toBe(0);
+	});
+});
+
+describe("TB-05 dimming while typing", () => {
+	const DIMMED = `${DOCK}-dimmed`;
+	const dimmed = (a: { dock: () => FakeElement }) => a.dock().classes().includes(DIMMED);
+	const move = (el: FakeElement, screenX: number, screenY = 0) =>
+		el.fire("mousemove", { screenX, screenY });
+	type Fixture = ReturnType<typeof fixture>;
+	type Editor = ReturnType<Fixture["editor"]>;
+	function typing(f: Fixture, a: Editor) {
+		a.cm.hasFocus = true;
+		f.controller.notifyTyping(a.view);
+		a.cm.hasFocus = false;
+	}
+	function setup(patch: Partial<Fixture["settings"]["toolbar"]> = {}) {
+		const f = fixture();
+		Object.assign(f.settings.toolbar, patch);
+		const a = f.editor();
+		a.activate();
+		f.flush();
+		return { f, a };
+	}
+
+	it.each([
+		["panel", true],
+		["panel", false],
+		["unibody", true],
+		["unibody", false],
+	] as const)("dims a %s dock, persistent %s, without hiding its controls", (dockStyle, on) => {
+		const { f, a } = setup({ dockStyle, dockAlwaysVisible: on });
+		typing(f, a);
+		f.flush();
+		expect(dimmed(a)).toBe(true);
+		expect(a.dock().classes().includes(PEEK)).toBe(!on);
+		a.dock().labelled("Bold")?.click();
+		expect(a.text()).toBe("**hello**");
+	});
+
+	it("dims only the editor being typed in, also when another one receives the same change", () => {
+		const { f, a } = setup();
+		const b = f.editor();
+		f.flush();
+		typing(f, a);
+		f.controller.notifyTyping(b.view);
+		expect([dimmed(a), dimmed(b)]).toEqual([true, false]);
+		expect([a.container.count(), b.container.count()]).toEqual([1, 0]);
+	});
+
+	it("does not request a frame for further keystrokes", () => {
+		const { f, a } = setup({ dockAlwaysVisible: true });
+		typing(f, a);
+		typing(f, a);
+		expect(a.doc.frames.size).toBe(0);
+		expect(a.container.count()).toBe(1);
+	});
+
+	it("ignores the synthetic mousemove of content scrolling under a still pointer", () => {
+		const { f, a } = setup();
+		typing(f, a);
+		move(a.container, 40);
+		move(a.container, 40);
+		expect(dimmed(a)).toBe(true);
+		move(a.container, 41);
+		expect(dimmed(a)).toBe(false);
+		expect(a.container.count()).toBe(0);
+		// The next dim starts from a fresh position.
+		typing(f, a);
+		move(a.container, 90);
+		expect(dimmed(a)).toBe(true);
+		move(a.container, 90, 1);
+		expect(dimmed(a)).toBe(false);
+	});
+
+	it.each([
+		["the pointer enters the dock", (a: Editor) => a.dock().fire("mouseenter")],
+		["a control gets keyboard focus", (a: Editor) => a.picker().focus()],
+		["a menu opens", (a: Editor) => a.picker().click()],
+	])("undims when %s", (_name, act) => {
+		const { f, a } = setup();
+		typing(f, a);
+		expect(dimmed(a)).toBe(true);
+		act(a);
+		expect(dimmed(a)).toBe(false);
+		expect(a.container.count()).toBe(0);
+	});
+
+	it("stays clear while a control has focus or a menu is open", () => {
+		const { f, a } = setup();
+		a.picker().focus();
+		typing(f, a);
+		expect(dimmed(a)).toBe(false);
+		a.view.focus();
+		a.picker().click();
+		a.doc.activeElement = null;
+		typing(f, a);
+		expect(dimmed(a)).toBe(false);
+	});
+
+	it("does nothing when off, and undims when switched off", () => {
+		const { f, a } = setup();
+		typing(f, a);
+		expect(dimmed(a)).toBe(true);
+		f.settings.toolbar.dockDimWhileTyping = false;
+		f.controller.refresh();
+		f.flush();
+		expect(dimmed(a)).toBe(false);
+		expect(a.container.count()).toBe(0);
+		typing(f, a);
+		expect(dimmed(a)).toBe(false);
+	});
+
+	it.each([
+		["detach", (f: Fixture, a: Editor) => f.controller.detach(a.view)],
+		["unload", (f: Fixture) => f.controller.destroy()],
+		[
+			"dock removal",
+			(f: Fixture) => {
+				f.settings.toolbar.dockEnabled = false;
+				f.controller.refresh();
+				f.flush();
+			},
+		],
+		[
+			"a file change",
+			(f: Fixture, a: Editor) => {
+				a.bind("b.md");
+				f.controller.refresh();
+				f.flush();
+			},
+		],
+		[
+			"popout close",
+			(f: Fixture, a: Editor) =>
+				(f.events.get("window-close") as (host: unknown, win: unknown) => void)(null, {
+					document: a.doc,
+				}),
+		],
+	])("releases the pane listener on %s", (_name, end) => {
+		const { f, a } = setup();
+		typing(f, a);
+		expect(a.container.count()).toBe(1);
+		end(f, a);
+		expect(a.container.count()).toBe(0);
 	});
 });
 

@@ -261,6 +261,14 @@ export class ToolbarController {
 		const entry = this.editors.get(view);
 		if (entry) {
 			this.dockEvent(entry, "typing");
+			// Panes on one file receive each other's edits; only the one holding focus is typing.
+			// `contains` covers the nested editor of a table cell.
+			if (
+				this.tm.settings.toolbar.dockDimWhileTyping &&
+				(view.hasFocus || view.dom.contains(view.dom.ownerDocument.activeElement))
+			) {
+				entry.surfaces.get("dock")?.surface.dim();
+			}
 		}
 	}
 	detach(view: EditorView): void {
@@ -439,6 +447,7 @@ export class ToolbarController {
 		const model: SurfaceModel = {
 			callouts: calloutMenuOptions(settings.callouts),
 			docked: toolbar.dockEnabled,
+			dimAllowed: toolbar.dockDimWhileTyping,
 			dockRect: null,
 			dockStyle: toolbar.dockStyle,
 			expanded: toolbar.dockAlwaysVisible || entry.expanded,

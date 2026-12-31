@@ -181,6 +181,24 @@ describe("settings defaults and migrations", () => {
 	});
 
 	it.each([
+		[undefined, true],
+		["no", true],
+		[0, true],
+		[true, true],
+		[false, false],
+	])("reads dockDimWhileTyping %j from stored data as %s", async (stored, expected) => {
+		const settings = await applyStartupMigrations(
+			{
+				general: { ...DEFAULT_SETTINGS.general },
+				toolbar: { dockEnabled: true, dockDimWhileTyping: stored },
+			} as never,
+			createVault(),
+			"plugins/unisastra",
+		);
+		expect(settings.toolbar.dockDimWhileTyping).toBe(expected);
+	});
+
+	it.each([
 		["disabled", false, "dock", true, false, false, "dock"],
 		["floating", true, "floating", false, false, true, "floating"],
 		["dock auto-hide", true, "dock", false, true, false, "dock"],

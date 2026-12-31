@@ -149,6 +149,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 		}
 	}
 	root.addEventListener("mouseenter", () => {
+		undim();
 		pointerInside = true;
 		reportDock();
 	});
@@ -157,6 +158,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 		reportDock();
 	});
 	root.addEventListener("focusin", () => {
+		undim();
 		focusInside = true;
 		reportDock();
 	});
@@ -166,6 +168,26 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			reportDock();
 		}
 	});
+
+	// The pane is only watched while dimmed. The first mousemove just records where the pointer is:
+	// content scrolling under a still pointer fires one too, at unchanged screen coordinates.
+	let dimmed = false;
+	let pointerAt: string | null = null;
+	function onPaneMove(event: MouseEvent): void {
+		const at = `${event.screenX},${event.screenY}`;
+		if (pointerAt !== null && at !== pointerAt) {
+			undim();
+		} else {
+			pointerAt = at;
+		}
+	}
+	function undim(): void {
+		if (dimmed) {
+			dimmed = false;
+			mount.removeEventListener("mousemove", onPaneMove);
+			root.classList.remove(`${DOCK_CLASS}-dimmed`);
+		}
+	}
 
 	function openMenu(trigger: HTMLElement, label: string, items: readonly MenuItem[]): void {
 		const panel = element(`${BASE}-dropdown-panel`);
@@ -238,6 +260,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			docked || below + size.height > win.innerHeight
 				? `${Math.max(MARGIN_PX, anchor.top - size.height - 4)}px`
 				: `${below}px`;
+		undim();
 		menu = { close, trigger };
 		trigger.classList.add("is-open");
 		trigger.setAttribute("aria-expanded", "true");
@@ -473,7 +496,17 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 	}
 
 	return {
+		dim() {
+			if (!docked || dimmed || focusInside || menu) {
+				return;
+			}
+			dimmed = true;
+			pointerAt = null;
+			root.classList.add(`${DOCK_CLASS}-dimmed`);
+			mount.addEventListener("mousemove", onPaneMove);
+		},
 		destroy() {
+			undim();
 			reorder.cancel();
 			menu?.close(false);
 			if (docked) {
@@ -497,6 +530,9 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			}
 			if (docked) {
 				const label = next.modes.find(({ mode }) => mode === next.mode)?.label ?? next.mode;
+				if (!next.dimAllowed) {
+					undim();
+				}
 				applyFocus(next.focused);
 				picker.content.textContent = label;
 				picker.trigger.setAttribute("aria-label", `Writing mode: ${label}`);
