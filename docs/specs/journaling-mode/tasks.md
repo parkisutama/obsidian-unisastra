@@ -48,7 +48,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
 | JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. |
 | JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. |
-| JM-T12 | running | Dikerjakan Claude Sonnet. Navigator hanya navigasi karena tidak punya API pembuatan catatan. |
+| JM-T12 | passed | Dikerjakan Claude Sonnet. `journal-today.test.ts` (48 kasus): tanggal lokal, tengah malam dan pengaturan berubah saat dialog, dua window, balapan pembuatan, folder hilang, konflik sumber, dan unload. Sepuluh pengaman dirusak satu per satu dan semuanya tertangkap. Hanya Custom yang membuat catatan, selalu lewat konfirmasi dan tanpa membuat folder. Core dan Navigator hanya navigasi. |
 | JM-T13 | pending | — |
 | JM-END | pending | — |
 

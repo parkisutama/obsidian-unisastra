@@ -6,6 +6,7 @@ import type { Editor } from "obsidian";
 import { AbstractCommand } from "@/capabilities/base/abstract-command";
 import { setJournalDuration } from "@/capabilities/features/journaling/duration";
 import { newJournalEntry } from "@/capabilities/features/journaling/new-entry";
+import { openTodayJournal } from "@/capabilities/features/journaling/open-today";
 import type UnisastraCore from "@/lib";
 
 type JournalRun = (tm: UnisastraCore, view: EditorView) => void;
@@ -38,7 +39,30 @@ export class JournalCommand extends AbstractCommand {
 	}
 }
 
-export function journalCommands(tm: UnisastraCore): JournalCommand[] {
+/** Navigation, so unlike the other journal commands it needs no editor */
+class OpenTodayCommand extends AbstractCommand {
+	readonly commandKey = "open-journal-today";
+	readonly commandTitle = "Open today's journal";
+
+	protected override registerCommand(): void {
+		this.tm.plugin.addCommand({
+			id: this.commandKey,
+			name: this.commandTitle,
+			checkCallback: (checking: boolean): boolean => {
+				if (!this.tm.toolbar.platformAllowed()) {
+					return false;
+				}
+				if (!checking) {
+					// Never rejects: it reports its own failures.
+					void openTodayJournal(this.tm);
+				}
+				return true;
+			},
+		});
+	}
+}
+
+export function journalCommands(tm: UnisastraCore): AbstractCommand[] {
 	const duration: JournalRun = (core, view) => {
 		setJournalDuration(core, view).catch((error: unknown) => {
 			console.error("Unisastra: journal duration failed.", error);
@@ -47,5 +71,6 @@ export function journalCommands(tm: UnisastraCore): JournalCommand[] {
 	return [
 		new JournalCommand(tm, "new-journal-entry", "New journal entry", newJournalEntry),
 		new JournalCommand(tm, "set-journal-duration", "Set entry duration", duration),
+		new OpenTodayCommand(tm),
 	];
 }
