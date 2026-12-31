@@ -1,6 +1,6 @@
 # TASKS 04 — Journaling
 
-TASKS disetujui 31 Desember 2026. Semua tugas pending. [Spec](spec.md) · [Plan](plan.md) ·
+TASKS disetujui 31 Desember 2026. [Spec](spec.md) · [Plan](plan.md) ·
 [ADR-011](../../reference/decisions/ADR-011-journaling.md) · [Aturan eksekusi](../writing-initiative.md).
 J berarti direktori baru `src/capabilities/features/journaling/`. Nama uji tanpa direktori berada di `tests/`.
 
@@ -51,3 +51,9 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T12 | pending | — |
 | JM-T13 | pending | — |
 | JM-END | pending | — |
+
+### Keputusan urutan
+
+TB-END masih menunggu QA mobile dan popout. Maintainer meminta 04 dimulai setelah menerima hasil
+desktop, jadi prasyarat itu dianggap terpenuhi untuk implementasi. JM-END tetap menunggu bukti native.
+JM-T04 dikerjakan bersamaan dengan JM-T03 karena hanya berisi fungsi murni pencocokan path.
