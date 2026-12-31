@@ -84,7 +84,7 @@ ditambah sampai seluruhnya tertangkap.
 | TB-T06 | passed | Penutupan popout, detach, pergantian file, unload, editor yang pindah window, frame bersama dan interval. |
 | TB-T07 | blocked: QA native | `commands.test.ts`: tepat 21 ID, checking tanpa edit, guard target dan platform. Perbaikan review: command mode juga mematuhi pengaturan platform. |
 | TB-T08 | passed | Baseline, current state, status dan panduan workspace diperbarui. `CHANGELOG.md` dibuat Release Please dari judul PR, jadi tidak diedit. |
-| TB-END | blocked: QA native | `pnpm run verify` keluar 0 setelah commit (452 tes, 20 conformance). Acceptance native desktop, popout dan mobile belum dijalankan. |
+| TB-END | blocked: QA native | `pnpm run verify` keluar 0 setelah commit dan perbaikan review (461 tes, 20 conformance). Acceptance native desktop, popout dan mobile belum dijalankan. |
 
 ### Keputusan saat implementasi
 
@@ -107,6 +107,17 @@ Dijalankan agen lewat CLI Obsidian tanpa mengubah catatan. Ini bukan acceptance 
   tampil, dan Escape mengembalikan fokus ke pemilih.
 - Belum diuji: toolbar seleksi, edit dan undo, Hemingway, dua pane, popout, pane sempit,
   tema pihak ketiga, halaman Settings, dan mobile.
+
+### Review independen
+
+31 Desember 2026 · Claude Opus sebagai subagen, hanya membaca. Delapan temuan, tidak ada edit
+yang masuk ke catatan salah. Tes regresi gagal lebih dulu untuk setiap temuan, lalu diperbaiki
+pada WM-T02, WM-T03, WM-T07, TB-T04, TB-T05 dan TB-T07.
+
+- Kelas jendela tetap aktif selama ada editor yang memakainya, dan editor opt-out dikecualikan
+  sendiri. Mengikuti editor aktif saja akan melanggar WM-01 saat fokus berpindah.
+- Diuji ulang di `univault` lewat CLI: toggle Hemingway pada mode Idea, opt-out dan pemulihannya
+  (metadata disimulasikan), serta guard platform. Dua pane, drag dan fokus menu baru diuji otomatis.
 
 ### Prioritas QA native
 
