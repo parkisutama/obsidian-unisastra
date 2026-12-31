@@ -40,10 +40,9 @@ import type HemingwayMode from "./capabilities/features/hemingway-mode/hemingway
 import {
 	dailyNoteDetector,
 	type ExternalDailySources,
-	SOURCE_NAMES,
 } from "./capabilities/features/journaling/activation";
 import { coreSource } from "./capabilities/features/journaling/core";
-import type { DailySource } from "./capabilities/features/journaling/resolve";
+import { navigatorSource } from "./capabilities/features/journaling/navigator";
 import type RestoreCursorPosition from "./capabilities/features/restore-cursor-position/restore-cursor-position";
 import { ToolbarController } from "./capabilities/features/toolbar/controller";
 import { syncToolbarCompatibility } from "./capabilities/features/toolbar/settings";
@@ -64,15 +63,7 @@ import {
 import { PluginSettingsWriter } from "./settings-writer";
 
 function externalDailySources(app: Plugin["app"]): ExternalDailySources {
-	return { core: coreSource(app), navigator: unavailableSource("navigator") };
-}
-
-function unavailableSource(id: "navigator"): DailySource {
-	const reason = `${SOURCE_NAMES[id]} is not supported yet. Use Custom instead`;
-	const fail = (): never => {
-		throw new Error(reason);
-	};
-	return { id, unavailable: () => reason, match: fail, pathFor: fail };
+	return { core: coreSource(app), navigator: navigatorSource(app) };
 }
 
 export default class UnisastraCore {
