@@ -13,6 +13,7 @@ import { FocusNextSibling } from "./focus-next-sibling";
 import { FocusParent } from "./focus-parent";
 import { FocusPreviousSibling } from "./focus-previous-sibling";
 import { GenerateBlockId } from "./generate-block-id";
+import { journalCommands } from "./journal";
 import { MoveTypewriterDown, MoveTypewriterUp } from "./move-typewriter";
 import { OutlineFilterAll } from "./outline-filter-all";
 import { OutlineFilterBranch } from "./outline-filter-branch";
@@ -59,6 +60,7 @@ export function getCommands(tm: UnisastraCore): Record<string, AbstractCommand> 
 			new GenerateBlockId(tm),
 			new ManageCalloutsCommand(tm),
 			...toolbarActionCommands(tm),
+			...journalCommands(tm),
 			...WRITING_MODES.map(({ mode, label }) => new SetWritingModeCommand(tm, mode, label)),
 		].map((cmd) => [cmd.commandKey, cmd]),
 	);

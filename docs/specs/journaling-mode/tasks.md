@@ -46,7 +46,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T07 | passed | Dikerjakan DeepSeek V4.1 Flash Free dengan penyedia tiruan. `journal-resolution.test.ts`: sumber sejalan digabung, konflik menolak Auto, pilihan eksplisit tidak pernah pindah sumber, dan tidak ada jalur tulis. JM-A2/A3 per sumber nyata menunggu JM-T05 dan JM-T06. |
 | JM-T08 | pending | — |
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
-| JM-T10 | pending | — |
+| JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. JM-A1 native belum diuji. |
 | JM-T11 | pending | — |
 | JM-T12 | pending | — |
 | JM-T13 | pending | — |

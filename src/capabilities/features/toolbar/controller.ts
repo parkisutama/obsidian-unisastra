@@ -313,8 +313,11 @@ export class ToolbarController {
 	private editable(view: EditorView): boolean {
 		return view.dom.isConnected && view.state.facet(EditorView.editable) && !view.state.readOnly;
 	}
-	/** Bound to the editor, file, document and range at call time; any later change refuses the edit. */
-	target(view: EditorView): ToolbarTarget {
+	/**
+	 * Bound to the editor, file, document and range at call time; any later change refuses the edit.
+	 * `requireSurface: false` is for commands that have no button and work with the toolbar off.
+	 */
+	target(view: EditorView, { requireSurface = true } = {}): ToolbarTarget {
 		const context = this.tm.writingModeContext;
 		const token = context.capture(view);
 		const doc = view.state.doc;
@@ -335,7 +338,9 @@ export class ToolbarController {
 				const range = view.state.selection.main;
 				return {
 					// The surface settings are desktop-only; mobile commands have no surface to enable.
-					enabled: (Platform.isMobile || this.enabled) && (token === null || this.available(token)),
+					enabled:
+						(!requireSurface || Platform.isMobile || this.enabled) &&
+						(token === null || this.available(token)),
 					current:
 						!this.disposed &&
 						context.validate(token, { requireActive: true }) &&
