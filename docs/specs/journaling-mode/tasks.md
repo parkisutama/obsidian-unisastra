@@ -49,7 +49,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. |
 | JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. |
 | JM-T12 | passed | Dikerjakan Claude Sonnet. `journal-today.test.ts` (48 kasus): tanggal lokal, tengah malam dan pengaturan berubah saat dialog, dua window, balapan pembuatan, folder hilang, konflik sumber, dan unload. Sepuluh pengaman dirusak satu per satu dan semuanya tertangkap. Hanya Custom yang membuat catatan, selalu lewat konfirmasi dan tanpa membuat folder. Core dan Navigator hanya navigasi. |
-| JM-T13 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
+| JM-T13 | passed | Dikerjakan DeepSeek V4.1 Flash Free. `journal-dock.test.ts`: tombol berjalan sekali di pane yang benar, termasuk pane tidak aktif, penolakan Hemingway, multiseleksi dan IME, satu undo, serta Extract tidak pernah ditawarkan. Daftar tersimpan, termasuk yang kosong, tidak diubah. `commands.test.ts`: 25 command mobile. JM-A5 di perangkat belum diuji. |
 | JM-END | pending | — |
 
 ### Keputusan urutan
@@ -109,3 +109,13 @@ Ini bukan acceptance maintainer.
 - Fokus awal ada pada Create. Cancel tidak membuat file. Create membuat satu catatan dan membukanya,
   dan panggilan berikutnya memakai tab yang sama.
 - Belum diuji: Escape dan Enter nyata, popout, dua window, dan mobile.
+
+### Uji native dock jurnal
+
+1 Januari 2027 · lingkungan yang sama, dengan klik simulasi pada catatan sementara.
+
+- Dock menampilkan tiga aksi jurnal tanpa meluap. New entry dari dock pane tidak aktif menulis di
+  pane itu dan mengaktifkannya. Satu undo memulihkan teks. Set duration membuka dialognya.
+- Daftar aksi Journaling di `univault` sudah tersimpan oleh versi sebelumnya, jadi tidak diisi ulang.
+  Pengguna menambahkannya lewat Settings.
+- Belum diuji: popout, IME nyata, dan toolbar mobile.

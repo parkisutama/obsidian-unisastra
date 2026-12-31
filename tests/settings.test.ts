@@ -254,9 +254,15 @@ describe("settings defaults and migrations", () => {
 				"heading",
 				"callout",
 			]);
-			for (const mode of ["none", "normal", "idea", "writing", "editing", "journaling"] as const) {
+			for (const mode of ["none", "normal", "idea", "writing", "editing"] as const) {
 				expect(settings.toolbar.actionsByMode[mode]).toEqual(settings.toolbar.buttonOrder);
 			}
+			expect(settings.toolbar.actionsByMode.journaling).toEqual([
+				"new-journal-entry",
+				"set-journal-duration",
+				"open-journal-today",
+				...settings.toolbar.buttonOrder,
+			]);
 			settings.toolbar.actionsByMode.none.pop();
 			expect(settings.toolbar.actionsByMode.normal).toEqual(settings.toolbar.buttonOrder);
 		},

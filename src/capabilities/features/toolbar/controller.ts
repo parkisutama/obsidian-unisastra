@@ -564,8 +564,10 @@ export class ToolbarController {
 				}
 			},
 			runOptional: (id) => {
-				if (usable()) {
-					this.optional[id]?.run(target);
+				const action = this.optional[id];
+				if (usable() && action) {
+					activate();
+					action.run(target);
 				}
 			},
 			selectMode: (mode) => {
@@ -704,6 +706,7 @@ export class ToolbarController {
 	}
 	destroy(): void {
 		this.disposed = true;
+		this.optional = {};
 		this.unsubscribeFocus?.();
 		for (const entry of this.editors.values()) {
 			this.dropSurfaces(entry);

@@ -618,10 +618,10 @@ describe("open-journal-today command", () => {
 			.find((registered) => registered.id === "open-journal-today");
 	}
 
-	it("is registered, needs no editor and is not yet on the mobile toolbar", () => {
+	it("is registered, needs no editor and joins the mobile toolbar for JM-T13", () => {
 		const stub: unknown = new Proxy(() => undefined, { get: () => stub });
 		expect(Object.keys(getCommands(stub as never))).toContain("open-journal-today");
-		expect(MOBILE_COMMAND_IDS.has("open-journal-today")).toBe(false);
+		expect(MOBILE_COMMAND_IDS.has("open-journal-today")).toBe(true);
 		const registered = command(setup());
 		expect(registered.name).toBe("Open today's journal");
 		expect(registered.checkCallback).toBeTypeOf("function");

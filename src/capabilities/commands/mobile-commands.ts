@@ -27,4 +27,8 @@ export const MOBILE_COMMAND_IDS: ReadonlySet<string> = new Set([
 	"floaty-callout-warning",
 	"floaty-callout-important",
 	"floaty-callout-caution",
+	"set-writing-mode-journaling",
+	"new-journal-entry",
+	"set-journal-duration",
+	"open-journal-today",
 ]);

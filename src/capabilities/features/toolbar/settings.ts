@@ -20,6 +20,11 @@ export const TOOLBAR_ACTION_IDS = [
 	"extract-journal-entry",
 ] as const;
 export type ToolbarActionId = (typeof TOOLBAR_ACTION_IDS)[number];
+const DEFAULT_JOURNALING_ACTIONS: readonly ToolbarActionId[] = [
+	"new-journal-entry",
+	"set-journal-duration",
+	"open-journal-today",
+];
 export const TOOLBAR_MODE_IDS = [
 	"none",
 	"normal",
@@ -133,7 +138,7 @@ function normalizeActionsByMode(
 	function actions(mode: ToolbarModeId): ToolbarActionId[] {
 		const list = raw[mode];
 		if (!Array.isArray(list)) {
-			return [...fallback];
+			return mode === "journaling" ? [...DEFAULT_JOURNALING_ACTIONS, ...fallback] : [...fallback];
 		}
 		return [
 			...new Set(list.filter((id): id is ToolbarActionId => TOOLBAR_ACTION_IDS.includes(id))),
