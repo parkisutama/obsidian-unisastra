@@ -11,6 +11,7 @@ Progres dan bukti eksekusi ada di setiap tasks.md.
 | 03 [dual-toolbar](dual-toolbar/spec.md) | Dock dan aksi seleksi | 02 untuk target editor |
 | 04 [journaling-mode](journaling-mode/spec.md) | Identitas daily note, timestamp dan preset | 02 untuk aktivasi, 03 untuk kontrol |
 | 05 [journal-entry-extraction](journal-entry-extraction/spec.md) | Pemindahan satu entri | 04 untuk identitas dan batas entri |
+| 06 [journal-flow](journal-flow/spec.md) | Alur Mulai, Selesai dan jam otomatis. Usulan, menunggu persetujuan | 04 untuk entri dan daily note, 03 untuk dock |
 
 Dock dapat menampilkan aksi yang tersedia. Penerimaan 03 tidak bergantung pada tersedianya
 Journaling atau Extract. Perilaku kedua aksi tersebut dinilai di 04 dan 05.
