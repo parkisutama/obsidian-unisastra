@@ -1,0 +1,53 @@
+# TASKS 04 — Journaling
+
+TASKS disetujui 31 Desember 2026. Semua tugas pending. [Spec](spec.md) · [Plan](plan.md) ·
+[ADR-011](../../reference/decisions/ADR-011-journaling.md) · [Aturan eksekusi](../writing-initiative.md).
+J berarti direktori baru `src/capabilities/features/journaling/`. Nama uji tanpa direktori berada di `tests/`.
+
+| ID | Prasyarat | Model | Kontrak | Area tulis | Perilaku dan bukti uji | Dokumentasi |
+| --- | --- | --- | --- | --- | --- | --- |
+| JM-T01 | TB-END | Sol | JM-01 | src/capabilities/settings.ts, writing-modes/, commands/index.ts, settings.test.ts | Data lama memuat preset journaling tanpa mengubah resep lama, deteksi mati, Custom default, Outliner dan Current Line aktif pada penerapan saja. Uji dua siklus load/save. | Matriks migrasi |
+| JM-T02 | JM-T01 | Sol | JM-01 | src/components/settings-tab.ts, src/lib.ts, commands/set-writing-mode.ts, writing-mode-active.test.ts | Aktifkan dan keluar melalui dock, Settings dan command set-writing-mode-journaling tanpa plugin kalender. Bandingkan dua leaf, undo dan teks identik. | JM-A4 manual |
+| JM-T03 | TB-END | Luna | JM-04 | Bukti saja | Catat versi target Core, Navigator dan Unimian, kontrak publik, path contoh, template, lisensi dan akses internal library kandidat. Jika API tidak ada, tulis unavailable. Jangan memasang library atau membaca konfigurasi privat. | Tabel kemampuan dan sumber |
+| JM-T04 | JM-T03 | Sol | JM-04 | J/daily-path.ts, journal-path.test.ts | Uji round-trip pola Custom ISO dan subfolder Unimian. Terima 2024-02-29, tolak 2026-02-29, tahun induk salah, traversal, folder salah, event T0900 dan mingguan. | Fixture JM-A2 |
+| JM-T05 | JM-T04 | Sol | JM-04 | J/core.ts, journal-core.test.ts | Dengan kontrak terverifikasi, cocokkan Core pada folder khusus dan format kustom, termasuk tanggal kemarin. Simulasikan plugin mati. Bila API privat diperlukan, batasi ke unavailable dan eskalasi. | Versi dan bukti Core |
+| JM-T06 | JM-T04 | Sol | JM-04 | J/navigator.ts, journal-navigator.test.ts | Gunakan hanya API terverifikasi. Uji sumber Core dan pola day Navigator serta versi tanpa resolver. Jangan menyamakan Custom dengan lulus API. | Bukti dua konfigurasi atau blocker |
+| JM-T07 | JM-T05, JM-T06 | Sol | JM-04/06 | J/resolve.ts, journal-resolution.test.ts | Provider tiruan untuk match, none, ambiguous dan unavailable. Dua sumber sama menghasilkan satu tujuan. Konflik menolak Auto. Simulasikan Unimian opsional. Tidak ada tulis. | JM-A2/A3 per sumber |
+| JM-T08 | JM-T02, JM-T07 | Astra | JM-04/05 | src/lib.ts, J/activation.ts, src/components/settings-tab.ts, journal-activation.test.ts | Hubungkan pilihan sumber dan pratinjau dengan 02. Uji daily A → B → manuskrip, dua leaf, popout, override, rename, callback terlambat, unload dan sumber hilang. Pulihkan baseline pertama. | JM-A4 dan ulangi WM-A3 native |
+| JM-T09 | TB-END | Sol | JM-02/03 | src/cm6/journal-entry.ts, journal-entry.test.ts | Parser bersama mengembalikan marker, checkbox, waktu, isi dan subtree. Uji anak terlipat, baris lanjutan, kode, whitespace, sibling, waktu invalid dan seleksi lintas entri. Tolak batas ambigu. | Contoh rentang untuk JE-T01 |
+| JM-T10 | JM-T02, JM-T09 | Sol | JM-02 | J/new-entry.ts, commands/index.ts, journal-new-entry.test.ts | Pada 08:15 tulis satu bullet setelah subtree induk atau pada baris kosong. Cek spasi akhir, caret dan satu undo. Tolak IME, rentang tersembunyi, paragraf dan guard editor. Enter/Tab tidak menambah jam. | JM-A1 |
+| JM-T11 | JM-T10 | Sol | JM-03 | J/duration.ts, commands/index.ts, journal-duration.test.ts | Ubah 09:00 ke 09:00–09:45 tanpa mengubah checkbox atau isi. 23:59–00:01 memerlukan konfirmasi, tanggal awal tetap. Batal, waktu sama atau target berubah tidak menulis. | JM-A1 dan contoh lintas hari |
+| JM-T12 | JM-T08 | Astra | JM-06 | J/open-today.ts, commands/index.ts, journal-today.test.ts | Buka file yang sudah ada. Uji dua window bersamaan, pergantian hari saat dialog dan konflik. Konfirmasi sebelum create melalui provider resmi atau Custom. Tanpa bukti eksklusivitas gunakan navigasi saja. | JM-A3 dan bukti native create |
+| JM-T13 | JM-T11, JM-T12 | Sol | JM-01/02/03 | toolbar/controller.ts, commands/toolbar-actions.ts, toolbar-actions.test.ts | Daftarkan aksi jurnal di dock dan command native yang lolos QA. Jangan isi ulang daftar kosong atau tampilkan Extract sebelum 05. Uji target, selection, Hemingway, IME dan Undo. | JM-A5 dan ID command |
+| JM-END | JM-T13 | Sol | JM-01–06 | docs/development-status.md, docs/current-state.md, baseline, panduan dan changelog | Jalankan verify dan JM-A1–A5 di desktop, popout, Android serta iOS. Nonaktifkan plugin lalu baca Markdown. Ulangi WM-A3. Bedakan tiap bukti API dan kompatibilitas pola. | Hasil per versi, skenario dan blocker |
+
+## Checkpoint dan batas
+
+- Review T01–02, T03–04, T05–07, T08–09, T10–11 dan T12–13. Gunakan fixture
+  untuk meneruskan pekerjaan independen ketika akses sumber belum tersedia.
+  Bukti negatif T05/T06 cukup untuk menguji fallback T07. JM-END tetap tertahan
+  bila dukungan wajib belum terbukti. Jangan mengubah kriteria agar lolos.
+- T03 dan T09 dapat berjalan bersamaan dengan T01. Serialkan registry command,
+  Settings dan integrasi pada editor. Gunakan satu parser untuk Duration dan Extract.
+  Timeline dekoratif ditunda sesuai PLAN. Jangan menambahkan timer atau database.
+
+## Bukti eksekusi
+
+Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](../writing-initiative.md).
+
+| ID | Status | Bukti |
+| --- | --- | --- |
+| JM-T01 | pending | — |
+| JM-T02 | pending | — |
+| JM-T03 | pending | — |
+| JM-T04 | pending | — |
+| JM-T05 | pending | — |
+| JM-T06 | pending | — |
+| JM-T07 | pending | — |
+| JM-T08 | pending | — |
+| JM-T09 | pending | — |
+| JM-T10 | pending | — |
+| JM-T11 | pending | — |
+| JM-T12 | pending | — |
+| JM-T13 | pending | — |
+| JM-END | pending | — |

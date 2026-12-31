@@ -96,7 +96,7 @@ manual yang setara bila memungkinkan tanpa mengklaim sudah memakai skill tersebu
    Tiap task menyebut acceptance, file/area, dependency, test, dan update docs.
    Validasi task breakdown dengan manusia sebelum IMPLEMENT.
 7. **IMPLEMENT.** Gunakan `incremental-implementation`: implementasi satu slice,
-   test relevan, `pnpm run check`, review, lalu atomic commit bila diotorisasi.
+   test relevan, `pnpm run check`, review, lalu satu commit per task sesuai [aturan commit](#commit-per-task-dan-pelacakan).
    Gunakan TDD untuk behavior/regression yang membutuhkannya. Checkpoint setiap
    2–3 task; gate gagal ditangani dengan debugging sebelum melanjutkan.
 8. **VERIFY AND REVIEW.** Jalankan `pnpm run verify`, lalu review kualitas dan
@@ -131,6 +131,38 @@ dan scope-nya jelas dapat dikerjakan dalam otorisasi tersebut.
   yang sudah ada (`## x.y.z`). Jangan mengadopsi format atau script versi Focus
   Notes secara diam-diam. Perubahan tooling internal tidak memerlukan entri fitur.
 - Update index/sidebar mengikuti `docs/for-developers/documentation-guidelines.md`.
+
+## Commit per task dan pelacakan
+
+Maintainer mengotorisasi commit lokal di branch kerja tanpa bertanya per task.
+Push, PR, merge, deploy, dan release tetap memerlukan permintaan eksplisit.
+
+1. Satu task ID menghasilkan satu commit. Commit itu memuat kode, test, dokumentasi,
+   dan baris status task tersebut di `tasks.md`. Mulai task berikutnya setelah commit.
+2. Jangan commit di `main`. Stage file milik task saja dan periksa `git diff --cached`
+   sebelum commit. Pertahankan perubahan lokal yang bukan milik task.
+3. Pakai Conventional Commits dan akhiri pesan dengan trailer `Task: <ID>`. Perbaikan
+   setelah commit memakai commit baru dengan ID yang sama, bukan amend.
+   Task yang hanya menghasilkan bukti juga di-commit, dengan tipe `docs`.
+4. Hook `pre-commit` harus lulus. Jangan memakai `--no-verify`.
+5. Tabel bukti di `tasks.md` memakai kolom ID, Status, dan Bukti. Status bernilai
+   `pending`, `running`, `blocked`, atau `passed`. Tulis `blocked` beserta sebabnya bila
+   kode selesai tetapi acceptance native belum ada.
+6. SHA tidak disalin ke `tasks.md`. Cari commit dengan `git log --grep "Task: TB-T03"`.
+   Cantumkan daftar ID di deskripsi PR, karena squash merge menggabungkan semua commit.
+
+Pekerjaan kecil tanpa `tasks.md` cukup satu commit per perubahan logis, tanpa trailer.
+
+## Subagen
+
+- Koordinator memilih task, menulis instruksi lengkap, meninjau diff, menjalankan gate,
+  lalu membuat commit. Subagen tidak melakukan commit, push, deploy, atau release.
+- Penulis bekerja di worktree terpisah. Dua subagen tidak mengubah file yang sama bersamaan.
+- Pakai model Claude untuk implementasi editor, migrasi, dan review risiko data.
+  Pakai OpenCode Free untuk pekerjaan mekanis: tabel, tautan, fixture, dan pemeriksaan bukti.
+- Jangan kirim isi vault, `.env`, kredensial, atau data pribadi ke subagen.
+- Hasil subagen adalah usulan. Cocokkan dengan diff dan test lokal sebelum dicatat `passed`.
+  Commit menyebut model pelaksana bila hasilnya dipakai.
 
 ## Before changing or refactoring behavior
 
@@ -168,7 +200,7 @@ pnpm run verify:artifacts
 - Releases come from the Release PR flow described in the Release section below and in
   `CONTRIBUTING.md`. Tags match the plugin version without `v`. Do not copy Focus Notes
   version scripts.
-- Commit, push, release, and deployment actions must remain within user scope.
+- Local commits follow the per-task rule above. Push, release, and deployment actions must remain within user scope.
   Do not bypass checks to hide failures or claim branch protection is configured.
 
 ## Release
