@@ -46,8 +46,8 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T07 | passed | Dikerjakan DeepSeek V4.1 Flash Free dengan penyedia tiruan. `journal-resolution.test.ts`: sumber sejalan digabung, konflik menolak Auto, pilihan eksplisit tidak pernah pindah sumber, dan tidak ada jalur tulis. JM-A2/A3 per sumber nyata menunggu JM-T05 dan JM-T06. |
 | JM-T08 | pending | — |
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
-| JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. JM-A1 native belum diuji. |
-| JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. Modal belum diuji native. |
+| JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. |
+| JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. |
 | JM-T12 | pending | — |
 | JM-T13 | pending | — |
 | JM-END | pending | — |
@@ -57,3 +57,15 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 TB-END masih menunggu QA mobile dan popout. Maintainer meminta 04 dimulai setelah menerima hasil
 desktop, jadi prasyarat itu dianggap terpenuhi untuk implementasi. JM-END tetap menunggu bukti native.
 JM-T04 dikerjakan bersamaan dengan JM-T03 karena hanya berisi fungsi murni pencocokan path.
+
+### Uji native awal
+
+1 Januari 2027 · `univault`, Obsidian 1.16.2 desktop Linux, lewat CLI pada catatan sementara yang
+dihapus kembali. Ini bukan acceptance maintainer.
+
+- Mode Journaling hanya menyalakan efek lokalnya. New Entry menulis satu bullet setelah subtree,
+  caret siap setelah spasi, dan satu undo memulihkan teks serta caret. Paragraf biasa ditolak.
+- Dialog Duration mendapat fokus, meminta konfirmasi kedua untuk hari berikutnya, dan hanya
+  mengubah token waktu. Checkbox dan block ID utuh, fokus kembali ke editor.
+- Migrasi hanya menambah grup `journaling` dan presetnya. Catatan lain tidak berubah.
+- Belum diuji: keyboard dan IME nyata, Escape, fold, fokus outline, popout, dan mobile.
