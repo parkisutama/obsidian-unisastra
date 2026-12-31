@@ -37,6 +37,12 @@ import { CalloutStyles } from "./capabilities/features/callouts/styles";
 import { FoldPersistenceCoordinator } from "./capabilities/features/fold-persist/coordinator";
 import type SidebarEqualResize from "./capabilities/features/general/sidebar-equal-resize";
 import type HemingwayMode from "./capabilities/features/hemingway-mode/hemingway-mode";
+import {
+	dailyNoteDetector,
+	type ExternalDailySources,
+	SOURCE_NAMES,
+} from "./capabilities/features/journaling/activation";
+import type { DailySource } from "./capabilities/features/journaling/resolve";
 import type RestoreCursorPosition from "./capabilities/features/restore-cursor-position/restore-cursor-position";
 import { ToolbarController } from "./capabilities/features/toolbar/controller";
 import { syncToolbarCompatibility } from "./capabilities/features/toolbar/settings";
@@ -56,6 +62,20 @@ import {
 } from "./capabilities/settings";
 import { PluginSettingsWriter } from "./settings-writer";
 
+// COORDINATOR SWAP POINT: replace both placeholders with coreSource(app) and
+// navigatorSource(app), then delete unavailableSource.
+function externalDailySources(_app: Plugin["app"]): ExternalDailySources {
+	return { core: unavailableSource("core"), navigator: unavailableSource("navigator") };
+}
+
+function unavailableSource(id: "core" | "navigator"): DailySource {
+	const reason = `${SOURCE_NAMES[id]} is not supported yet. Use Custom instead`;
+	const fail = (): never => {
+		throw new Error(reason);
+	};
+	return { id, unavailable: () => reason, match: fail, pathFor: fail };
+}
+
 export default class UnisastraCore {
 	readonly plugin: Plugin;
 	private readonly loadData: () => Promise<UnisastraSettings>;
@@ -64,6 +84,7 @@ export default class UnisastraCore {
 	readonly writingModes: WritingModeSessions;
 	readonly notePreferences = new NoteModePreferences(this);
 	readonly writingModeContext: WritingModeContext;
+	readonly dailySources: ExternalDailySources;
 
 	settings: UnisastraSettings = DEFAULT_SETTINGS;
 
@@ -89,6 +110,7 @@ export default class UnisastraCore {
 		saveData: (settings: UnisastraSettings) => Promise<void>,
 	) {
 		this.plugin = plugin;
+		this.dailySources = externalDailySources(plugin.app);
 		this.loadData = loadData;
 		this.settingsWriter = new PluginSettingsWriter(saveData);
 		this.foldPersistence = new FoldPersistenceCoordinator({
@@ -155,6 +177,10 @@ export default class UnisastraCore {
 		return this.settingsWriter.saveNoteModes(this.settings, next);
 	}
 
+	redetectDailyNotes() {
+		this.writingModes.redetect(this.writingModeContext.targets());
+	}
+
 	async load() {
 		await this.loadSettings();
 		await this.saveSettings(); // if default settings were loaded
@@ -162,7 +188,15 @@ export default class UnisastraCore {
 		this.registerOutlineView();
 		registerGFMAnchorCompatibility(this.plugin, () => this.isGFMAnchorCompatibilityEnabled());
 		this.loadPerWindowProps();
+		this.writingModes.setDetector(dailyNoteDetector(() => this.settings, this.dailySources));
 		this.writingModeContext.load();
+		// Other plugins' settings change without notice. Registered after the context's own
+		// listeners, so the targets are already current.
+		const { workspace } = this.plugin.app;
+		const redetect = () => this.redetectDailyNotes();
+		this.plugin.registerEvent(workspace.on("active-leaf-change", redetect));
+		this.plugin.registerEvent(workspace.on("file-open", redetect));
+		this.plugin.registerEvent(workspace.on("layout-change", redetect));
 		this.loadEditorExtension();
 		this.plugin.registerEvent(
 			this.plugin.app.metadataCache.on("changed", (file) => this.refreshModeClasses(file)),
@@ -171,6 +205,7 @@ export default class UnisastraCore {
 			this.plugin.app.vault.on("rename", (file, oldPath) => {
 				this.foldPersistence.rename(oldPath, file.path);
 				this.notePreferences.rename(oldPath, file.path).catch(reportPreferenceFailure);
+				this.redetectDailyNotes();
 			}),
 		);
 		this.plugin.registerEvent(
@@ -300,6 +335,7 @@ export default class UnisastraCore {
 		(
 			this.features.hemingwayMode["hemingwayMode.isHemingwayModeEnabled"] as HemingwayMode
 		).dispose();
+		this.writingModes.setDetector(null);
 		this.writingModeContext.destroy();
 		this.foldPersistence.destroy();
 		this.getSidebarResizeFeature().dispose();

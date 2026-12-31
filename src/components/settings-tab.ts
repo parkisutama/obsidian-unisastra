@@ -7,6 +7,7 @@ import { type App, Component, PluginSettingTab, Setting, SettingGroup, setIcon }
 import type WritingModePresetConfig from "@/capabilities/features/writing-modes/preset-config";
 import type { WritingMode } from "@/capabilities/settings";
 import { renderCalloutManager } from "@/components/callout-manager";
+import { renderJournalingSettings } from "@/components/journaling-settings";
 import { renderToolbarButtonOrder } from "@/components/toolbar-button-order";
 import { renderTypewriterSettings } from "@/components/typewriter-settings";
 import type UnisastraCore from "@/lib";
@@ -197,6 +198,9 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 					"writingMode.presets"
 				] as WritingModePresetConfig;
 				feature.registerMode(new SettingGroup(body), mode as Exclude<WritingMode, "none">);
+				if (mode === "journaling") {
+					renderJournalingSettings(body, this.tm);
+				}
 			} else if (id === "typewriter") {
 				renderTypewriterSettings(body, this.tm);
 			} else if (capability) {

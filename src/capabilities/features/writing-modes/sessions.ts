@@ -94,12 +94,7 @@ export class WritingModeSessions {
 			}
 			const settings = this.settings().writingMode;
 			const baseline = previous?.baseline ?? { mode: settings.activeMode, effects: null };
-			const stored =
-				settings.rememberNotes && Object.hasOwn(settings.noteModes, target.file.path)
-					? settings.noteModes[target.file.path]
-					: undefined;
-			const known = stored === "none" || (stored && Object.hasOwn(settings.presets, stored));
-			const saved = known ? stored : undefined;
+			const saved = this.saved(target);
 			const active = saved ? this.snapshot(saved) : baseline;
 			const session: Session = { target, active, baseline, origin: saved ? "saved" : "default" };
 			this.sessions.set(target.leaf, session);
@@ -107,6 +102,32 @@ export class WritingModeSessions {
 			const detect = this.detector;
 			if (!saved && detect) void this.resolve(session, detect);
 		}
+	}
+
+	/** Ask again about notes already open, after a rename or a detection setting change. */
+	redetect(targets: readonly WritingModeTarget[]) {
+		const detect = this.detector;
+		if (!detect) return;
+		for (const target of targets) {
+			const previous = this.sessions.get(target.leaf);
+			if (previous?.target !== target) continue;
+			const { origin } = previous;
+			if (origin !== "auto" && (origin !== "default" || this.saved(target))) continue;
+			// A new object, so an answer still pending for this editor is ignored.
+			const session = { ...previous };
+			this.sessions.set(target.leaf, session);
+			void this.resolve(session, detect);
+		}
+	}
+
+	private saved(target: WritingModeTarget): WritingMode | undefined {
+		const { rememberNotes, noteModes, presets } = this.settings().writingMode;
+		const stored =
+			rememberNotes && Object.hasOwn(noteModes, target.file.path)
+				? noteModes[target.file.path]
+				: undefined;
+		const known = stored === "none" || (stored && Object.hasOwn(presets, stored));
+		return known ? stored : undefined;
 	}
 
 	private async resolve(session: Session, detect: Detector) {
@@ -119,14 +140,21 @@ export class WritingModeSessions {
 			return;
 		}
 		if (
-			!mode ||
 			detect !== this.detector ||
 			this.sessions.get(target.leaf) !== session ||
 			!this.valid(target)
 		)
 			return;
-		session.active = this.snapshot(mode);
-		session.origin = "auto";
+		if (mode) {
+			// Keeps local effect changes when the note merely still matches.
+			if (session.origin === "auto" && session.active.mode === mode) return;
+			session.active = this.snapshot(mode);
+			session.origin = "auto";
+		} else {
+			if (session.origin !== "auto") return;
+			session.active = session.baseline;
+			session.origin = "default";
+		}
 		this.apply(target, session.active.effects);
 	}
 }
