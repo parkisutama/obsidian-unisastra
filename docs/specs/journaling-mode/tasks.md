@@ -39,12 +39,12 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | --- | --- | --- |
 | JM-T01 | passed | Dikerjakan Claude Sonnet. `settings.test.ts`: data lama mendapat preset tanpa mengubah resep lama, dua siklus muat dan simpan, nilai rusak kembali ke default per field. Deteksi mati dan sumber Custom secara default. |
 | JM-T02 | passed | Dikerjakan Claude Sonnet. `writing-mode-active.test.ts`: masuk lewat command, keluar lewat Manual dan Normal, editor lain serta teks, seleksi dan undo identik. Dropdown memakai daftar yang sama dengan dock, jadi Manual pindah ke urutan terakhir. JM-A4 native belum diuji. |
-| JM-T03 | pending | — |
+| JM-T03 | passed | Dikerjakan MiMo V2.6 Flash Free, klaim kunci diperiksa ulang. Lihat [bukti API kalender](#bukti-api-kalender). |
 | JM-T04 | passed | Dikerjakan DeepSeek V4.1 Flash Free, inti pencocokan diringkas saat integrasi. `journal-path.test.ts`: pola ISO dan subfolder bertingkat, tahun kabisat, tahun induk salah, traversal, event T0900 dan catatan pekanan ditolak, serta setiap hari 2023 sampai 2028 bolak-balik. |
-| JM-T05 | pending | — |
-| JM-T06 | pending | — |
+| JM-T05 | blocked: keputusan maintainer | Tidak ada API publik. Folder dan format Core hanya terbaca lewat API internal Obsidian. |
+| JM-T06 | blocked: API tidak ada | API publik 2.0.0 tidak mendokumentasikan resolver tanggal. Sumber ini dilaporkan tidak tersedia dan Custom ditawarkan. |
 | JM-T07 | passed | Dikerjakan DeepSeek V4.1 Flash Free dengan penyedia tiruan. `journal-resolution.test.ts`: sumber sejalan digabung, konflik menolak Auto, pilihan eksplisit tidak pernah pindah sumber, dan tidak ada jalur tulis. JM-A2/A3 per sumber nyata menunggu JM-T05 dan JM-T06. |
-| JM-T08 | pending | — |
+| JM-T08 | running | Dikerjakan Claude Sonnet dengan sumber Custom. Core dan Navigator dilaporkan tidak tersedia. |
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
 | JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. |
 | JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. |
@@ -57,6 +57,21 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 TB-END masih menunggu QA mobile dan popout. Maintainer meminta 04 dimulai setelah menerima hasil
 desktop, jadi prasyarat itu dianggap terpenuhi untuk implementasi. JM-END tetap menunggu bukti native.
 JM-T04 dikerjakan bersamaan dengan JM-T03 karena hanya berisi fungsi murni pencocokan path.
+
+### Bukti API kalender
+
+Diperiksa 1 Januari 2027 dari sumber publik. Perilaku runtime tidak dijalankan.
+
+| Sumber dan versi | Lisensi | Tanggal dari path | Buka atau buat hari ini |
+| --- | --- | --- | --- |
+| [Tipe Obsidian](https://registry.npmjs.org/obsidian/1.14.4) 1.14.4 | MIT | Tidak ada | Tidak ada |
+| [URI Obsidian](https://obsidian.md/help/uri) | Tidak diketahui | Tidak ada | `obsidian://daily`, membuat catatan jika belum ada dan memerlukan Daily notes aktif |
+| [daily-notes-interface](https://github.com/liamcain/obsidian-daily-notes-interface) 0.9.5 | MIT | `getDateFromPath` | Ada, tetapi membaca `internalPlugins` yang tidak publik |
+| [Notebook Navigator](https://github.com/johansan/notebook-navigator/blob/main/docs/api-reference.md) 3.6.2, API 2.0.0 | GPL-3.0 | Tidak ada | Command pengguna saja, bukan API |
+
+Akibatnya hanya Custom yang terverifikasi. Core dan Navigator melapor tidak tersedia, bukan ditebak.
+Unimian tidak diteliti di sini dan tetap opsional. JM-T08 berjalan dengan sumber Custom, sedangkan
+JM-T05 menunggu keputusan apakah API internal Core boleh dibaca.
 
 ### Uji native awal
 
