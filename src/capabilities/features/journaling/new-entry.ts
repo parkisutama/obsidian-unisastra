@@ -19,7 +19,7 @@ import {
 const LIST_ITEM_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)/;
 
 /** Text right below the new bullet would be read as its continuation */
-function needsBreak(doc: Text, pos: number): boolean {
+export function needsBreak(doc: Text, pos: number): boolean {
 	const line = doc.lineAt(pos);
 	if (line.number === doc.lines) {
 		return false;

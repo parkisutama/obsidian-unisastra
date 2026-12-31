@@ -91,7 +91,7 @@ interface Block {
 	hidesBullet: boolean;
 }
 
-function columnAfter(source: string, start: number, tabSize: number): number {
+export function columnAfter(source: string, start: number, tabSize: number): number {
 	let column = start;
 	for (const char of source) {
 		column += char === "\t" ? tabSize - (column % tabSize) : 1;

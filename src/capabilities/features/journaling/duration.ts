@@ -65,7 +65,7 @@ const DAY = 24 * 60;
 
 const minutes = ({ hour, minute }: JournalTime) => hour * 60 + minute;
 
-function parseTime(text: string): JournalTime | null {
+export function parseTime(text: string): JournalTime | null {
 	const match = TIME_RE.exec(text.trim());
 	const hour = Number(match?.[1]);
 	const minute = Number(match?.[2]);

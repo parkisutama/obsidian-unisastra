@@ -23,7 +23,7 @@ export type JournalDayResult =
 	| { ok: false; reason: JournalRejection };
 
 const BLANK_RE = /^[ \t]*$/;
-const EMPTY_BULLET_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]*$/;
+export const EMPTY_BULLET_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]*$/;
 const FRONT_OPEN_RE = /^---[ \t]*$/;
 
 function minutes(time: JournalTime): number {
