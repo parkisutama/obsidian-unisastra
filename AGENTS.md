@@ -188,6 +188,13 @@ pnpm run verify:artifacts
 `pnpm run dev` menyiapkan test-vault dan dapat deploy ke vault yang dikonfigurasi.
 `deploy` punya efek write ke vault; gunakan hanya dalam scope yang diotorisasi.
 
+Vault uji maintainer adalah `../univault` di workspace, dan `.env` menunjuk ke
+`../univault/.obsidian/plugins/unisastra`. Deploy ke vault itu untuk uji native sudah
+diotorisasi; vault lain memerlukan permintaan eksplisit. Setelah deploy, muat ulang dari
+folder vault dengan `obsidian plugin:reload id=unisastra`, lalu periksa
+`obsidian dev:errors`. Cadangkan `data.json` sebelum menguji migrasi settings, dan jangan
+mengubah catatan yang sudah ada di vault.
+
 ## Gates and release
 
 - Husky installs through `pnpm install` / `pnpm run prepare`.

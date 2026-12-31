@@ -2,7 +2,8 @@
 
 ## Editor-scoped modes and dual toolbar - 2026-12-31
 
-Local, not merged. Automated tests pass; nothing here has been checked in Obsidian.
+Local, not merged. Automated tests pass. In Obsidian, only loading, settings migration and
+basic dock layout were checked.
 This replaces the single-surface dock and pin behavior described further down.
 
 - A writing mode applies to one editor. Notes can keep a saved mode when

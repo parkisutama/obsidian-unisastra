@@ -2,8 +2,9 @@
 
 ## Editor-scoped modes and dual toolbar — 2026-12-31
 
-Local branch only, not pushed. `pnpm run verify` passes. Native acceptance has not been run on
-desktop, popout or mobile, so WM-END and TB-END stay open. See the
+Local branch only, not pushed. `pnpm run verify` passes. A first desktop smoke test in
+`univault` covered loading, migration and dock layout only. Full native acceptance has not
+been run on desktop, popout or mobile, so WM-END and TB-END stay open. See the
 [modes ledger](specs/editor-scoped-writing-modes/tasks.md) and
 [toolbar ledger](specs/dual-toolbar/tasks.md). Journaling (04) and extraction (05) have
 not started.

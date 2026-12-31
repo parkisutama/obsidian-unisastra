@@ -96,6 +96,18 @@ ditambah sampai seluruhnya tertangkap.
 - Aksi toolbar sendiri tidak dihitung sebagai mengetik, sehingga dock tidak tertutup di bawah pointer.
 - Tick timer hanya memperbarui HUD. Dock dirender ulang oleh event editor, layout dan metadata.
 
+### Uji native awal
+
+31 Desember 2026 · `univault`, Obsidian 1.16.2 desktop Linux, tema gelap, satu pane.
+Dijalankan agen lewat CLI Obsidian tanpa mengubah catatan. Ini bukan acceptance maintainer.
+
+- Plugin dimuat ulang tanpa error. Migrasi menambah key baru dan mempertahankan nilai lama.
+- Unibody menyusutkan editor tanpa menutupi teks. Panel berada di atas status bar.
+- Aksi tersembunyi setelah mengetik (disimulasikan), pemilih mode tetap terlihat, lima mode
+  tampil, dan Escape mengembalikan fokus ke pemilih.
+- Belum diuji: toolbar seleksi, edit dan undo, Hemingway, dua pane, popout, pane sempit,
+  tema pihak ketiga, halaman Settings, dan mobile.
+
 ### Prioritas QA native
 
 - Dock dipasang di container leaf. Periksa unibody pada tema bawaan dan tema pihak ketiga.
