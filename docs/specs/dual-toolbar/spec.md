@@ -70,6 +70,29 @@ inisiatif penulisan, termasuk Journaling.
   Feature ini tidak menjanjikan pemasangan otomatis, pengubahan konfigurasi
   native, atau dock/toolbar seleksi desktop kedua di mobile.
 
+### TB-04 Tombol fokus di dock
+
+Diminta maintainer pada 1 Januari 2027.
+
+- Dock memuat tombol fokus di sebelah pemilih mode. Klik menjalankan Writing Focus yang
+  sudah ada pada pane dock itu, klik lagi mengembalikan tampilan semula. Layar penuh
+  mengikuti pengaturan Writing Focus. Tidak ada mekanisme layar penuh kedua.
+- Tombol tetap dapat dicapai dengan pointer dan keyboard saat aksi tersembunyi, saat
+  mengetik dan saat Hemingway aktif, supaya selalu ada jalan keluar dari layar penuh.
+- Status tombol mengikuti keadaan nyata, termasuk saat fokus dimulai atau diakhiri lewat
+  command, ribbon, tombol sistem, penutupan jendela atau unload. Hanya klik eksplisit yang
+  mengubah chrome, sesuai WM-06. Mode menulis dan isi catatan tidak berubah.
+
+### TB-05 Dock meredup saat mengetik
+
+- Saat pengguna mulai mengetik, dock di editor itu meredup tanpa menggeser tata letak.
+  Dock di editor lain tidak berubah.
+- Dock kembali jelas saat pointer bergerak di pane itu, saat kontrol dock mendapat fokus
+  keyboard, atau saat menunya terbuka. Dock tidak meredup selama sedang dipakai.
+- Peredupan berlaku pada kedua gaya dan pada persistent maupun auto-hide. Kontrol yang
+  meredup tetap dapat diklik. Transisi mengikuti preferensi pengurangan gerak sistem.
+- Pengaturan `toolbar.dockDimWhileTyping` mematikannya. Nilai awalnya aktif.
+
 ## Kompatibilitas
 
 - Pertahankan ID plugin `unisastra`, command `set-writing-mode-idea`,
@@ -117,6 +140,8 @@ inisiatif penulisan, termasuk Journaling.
 | TB-AC-05 | Aksi melalui dock, toolbar seleksi, dan command yang didukung mematuhi guard serta undo. Bila editor/seleksi berpindah ketika clipboard sedang dibaca, aksi batal tanpa menulis ke catatan mana pun. | Target/executor dan Obsidian desktop/popout |
 | TB-AC-06 | Command yang disetujui dapat dipilih, dipasang manual, dan digunakan melalui toolbar native pada perangkat mobile. Mode dan aksi mengarah ke editor aktif, guard berlaku, dan tidak muncul toolbar desktop tambahan. | Command registry dan Obsidian mobile |
 | TB-AC-07 | Menutup popout, berpindah file saat menu terbuka, atau unload plugin melepaskan UI serta callback. Editor lain tetap responsif, dengan selection dan fokus yang sesuai. | Lifecycle dan Obsidian desktop/popout |
+| TB-AC-08 | Tombol fokus masuk dan keluar layar penuh dari pane yang benar, juga saat aksi tersembunyi dan Hemingway aktif. Keluar lewat command atau tombol sistem memperbarui tombol. Sidebar kembali seperti semula. | Model dan Obsidian desktop/popout |
+| TB-AC-09 | Mengetik meredupkan dock editor itu saja. Gerakan pointer, fokus keyboard atau menu mengembalikannya. Tata letak tidak bergeser dan pengaturan mati menghentikannya. | Model dan Obsidian desktop |
 
 Cakupan regresi berangkat dari `toolbar-controller.test.ts`,
 `toolbar-actions.test.ts`, `toolbar-reorder.test.ts`, `settings.test.ts`,

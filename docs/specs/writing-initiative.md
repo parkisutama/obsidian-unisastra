@@ -59,11 +59,11 @@ bukan bukti QA. Agen utama menyusun 01 dan 04 serta menyelaraskan kontrak bersam
 | --- | --- | --- | --- |
 | [01 Dependensi](dependency-health/tasks.md) | DH-T01 | DH-END | 15 |
 | [02 Mode editor](editor-scoped-writing-modes/tasks.md) | WM-T01 | WM-END | 8 |
-| [03 Toolbar](dual-toolbar/tasks.md) | TB-T01 | TB-END | 9 |
+| [03 Toolbar](dual-toolbar/tasks.md) | TB-T01 | TB-END | 11 |
 | [04 Journaling](journaling-mode/tasks.md) | JM-T01 | JM-END | 14 |
 | [05 Ekstraksi](journal-entry-extraction/tasks.md) | JE-T01 | JE-END | 7 |
 
-Total 48 tugas dan 5 pemeriksaan akhir. Alokasi awal mencakup 6 Luna, 34 Sol dan
+Total 50 tugas dan 5 pemeriksaan akhir, termasuk TB-T09 dan TB-T10 yang ditambahkan kemudian. Alokasi awal mencakup 6 Luna, 34 Sol dan
 13 Astra. Angka tersebut menghitung penugasan, tanpa mengasumsikan harga atau jumlah token.
 Sejak 31 Desember 2026 maintainer memakai subagen Claude dan OpenCode Free. Baca kolom Model
 sebagai berikut: Luna menjadi OpenCode Free atau Haiku, Sol menjadi Sonnet, Astra menjadi Opus.

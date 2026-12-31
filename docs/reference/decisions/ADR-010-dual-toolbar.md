@@ -34,6 +34,9 @@ permukaan, target, dan akses command. Keputusan lain tetap berlaku.
 - Izinkan command mobile melalui daftar ID eksplisit. Tetap gunakan guard
   platform plugin dan target aktif. Pemasangan dilakukan pengguna di Obsidian.
   Tidak ada UI tambahan di mobile atau perubahan konfigurasi native.
+- Tambahan 1 Januari 2027 untuk TB-04 dan TB-05: dock memanggil Writing Focus yang ada dan
+  membaca keadaannya, tanpa menyimpan keadaan layar penuh sendiri. `toolbar.dockDimWhileTyping`
+  bersifat aditif dengan nilai awal aktif. Dock belum pernah dirilis dengan perilaku lain.
 
 ## Alternatif dan konsekuensi
 
