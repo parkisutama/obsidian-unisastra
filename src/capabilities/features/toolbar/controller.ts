@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Parkis Utama
 
+import type { Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { MarkdownView, Notice, Platform } from "obsidian";
 import { calloutMenuOptions } from "@/capabilities/features/callouts/settings";
@@ -24,6 +25,8 @@ import { hudSegments } from "./hud";
 import { TOOLBAR_ITEMS, type ToolbarItemId, toolbarActive } from "./settings";
 import type {
 	DockFocus,
+	GuidedControl,
+	GuidedView,
 	OptionalActionId,
 	OptionalActionView,
 	SurfaceFactory,
@@ -52,9 +55,13 @@ interface LiveSurface {
 interface EditorEntry {
 	doc: Document;
 	expanded: boolean;
+	/** What this editor's dock shows in the guided control, if anything. */
+	guided: GuidedView | null;
 	held: boolean;
 	readonly surfaces: Map<SurfaceKind, LiveSurface>;
 	target: WritingModeTarget | null;
+	/** Last document seen; other docks may be showing what it says. */
+	text: Text | null;
 	readonly view: EditorView;
 }
 
@@ -66,6 +73,7 @@ export class ToolbarController {
 	private readonly editors = new Map<EditorView, EditorEntry>();
 	private readonly active = new Map<Document, EditorView>();
 	private readonly frames = new Map<Document, { id: number; win: Window }>();
+	private readonly minuteTimers = new Map<Document, { id: number; win: Window }>();
 	private readonly dirty = new Set<EditorEntry>();
 	private readonly fileElapsed = new Map<Document, FileElapsedState>();
 	private session: ElapsedState = STOPPED_ELAPSED;
@@ -77,6 +85,7 @@ export class ToolbarController {
 	private factory: SurfaceFactory | null = null;
 	private optional: OptionalActions = {};
 	private focus: DockFocus | null = null;
+	private guided: GuidedControl | null = null;
 	private unsubscribeFocus: (() => void) | null = null;
 	private readonly tm: UnisastraCore;
 	constructor(tm: UnisastraCore) {
@@ -99,6 +108,10 @@ export class ToolbarController {
 	}
 	optionalActions(): OptionalActions {
 		return this.optional;
+	}
+	setGuidedControl(guided: GuidedControl): void {
+		this.guided = guided;
+		this.refresh();
 	}
 	setFocusControl(focus: DockFocus): void {
 		this.unsubscribeFocus?.();
@@ -239,9 +252,11 @@ export class ToolbarController {
 		this.editors.set(view, {
 			doc: view.dom.ownerDocument,
 			expanded: true,
+			guided: null,
 			held: false,
 			surfaces: new Map(),
 			target: null,
+			text: null,
 			view,
 		});
 		this.changed(view);
@@ -256,6 +271,10 @@ export class ToolbarController {
 			this.setActive(doc, view);
 		}
 		this.schedule(entry);
+		if (this.guided && entry.text !== view.state.doc) {
+			entry.text = view.state.doc;
+			this.scheduleGuided();
+		}
 	}
 	notifyTyping(view: EditorView): void {
 		const entry = this.editors.get(view);
@@ -287,6 +306,7 @@ export class ToolbarController {
 		if (![...this.editors.values()].some((other) => other.doc === entry.doc)) {
 			this.cancelFrame(entry.doc);
 		}
+		this.scheduleGuided();
 		this.updateStatusBarHud();
 	}
 	private setActive(doc: Document, view: EditorView | null): void {
@@ -417,9 +437,41 @@ export class ToolbarController {
 					this.render(pending);
 				}
 			}
+			this.syncMinute(doc);
 			this.updateStatusBarHud();
 		});
 		this.frames.set(doc, { id, win });
+	}
+	private scheduleGuided(doc?: Document): void {
+		for (const entry of this.editors.values()) {
+			if (entry.guided && (!doc || entry.doc === doc)) {
+				this.schedule(entry);
+			}
+		}
+	}
+	/** One timeout per window, to the next minute, only while a dock there is counting. */
+	private syncMinute(doc: Document): void {
+		const needed = [...this.editors.values()].some(
+			(entry) => entry.doc === doc && entry.guided?.ticking,
+		);
+		const timer = this.minuteTimers.get(doc);
+		if (!needed) {
+			timer?.win.clearTimeout(timer.id);
+			this.minuteTimers.delete(doc);
+			return;
+		}
+		const win = doc.defaultView;
+		if (timer || !win) {
+			return;
+		}
+		const id = win.setTimeout(
+			() => {
+				this.minuteTimers.delete(doc);
+				this.scheduleGuided(doc);
+			},
+			60_000 - (Date.now() % 60_000),
+		);
+		this.minuteTimers.set(doc, { id, win });
 	}
 	private cancelFrame(doc: Document): void {
 		const frame = this.frames.get(doc);
@@ -444,6 +496,7 @@ export class ToolbarController {
 		const mode = this.tm.writingModes.current(target);
 		const { selection, doc } = view.state;
 		const locked = effectiveSettings(this.tm, view).hemingwayMode.isHemingwayModeEnabled;
+		entry.guided = toolbar.dockEnabled ? (this.guided?.view(mode, view) ?? null) : null;
 		const model: SurfaceModel = {
 			callouts: calloutMenuOptions(settings.callouts),
 			docked: toolbar.dockEnabled,
@@ -452,6 +505,7 @@ export class ToolbarController {
 			dockStyle: toolbar.dockStyle,
 			expanded: toolbar.dockAlwaysVisible || entry.expanded,
 			focused: this.focus?.focusedDocument === entry.doc,
+			guided: entry.guided,
 			headingLevel: detectHeadingLevel(doc.lineAt(selection.main.head).text),
 			items: toolbar.actionsByMode[mode],
 			locked,
@@ -563,6 +617,12 @@ export class ToolbarController {
 					this.dockEvent(entry, event);
 				}
 			},
+			runGuided: (id) => {
+				if (usable() && this.guided) {
+					activate();
+					this.guided.run(id, view);
+				}
+			},
 			runOptional: (id) => {
 				const action = this.optional[id];
 				if (usable() && action) {
@@ -625,6 +685,10 @@ export class ToolbarController {
 			entry.held = false;
 		}
 		live.surface.destroy();
+		if (kind === "dock") {
+			entry.guided = null;
+			this.syncMinute(entry.doc);
+		}
 	}
 	private dropSurfaces(entry: EditorEntry): void {
 		this.dropSurface(entry, "selection");
@@ -707,6 +771,7 @@ export class ToolbarController {
 	destroy(): void {
 		this.disposed = true;
 		this.optional = {};
+		this.guided = null;
 		this.unsubscribeFocus?.();
 		for (const entry of this.editors.values()) {
 			this.dropSurfaces(entry);

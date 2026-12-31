@@ -6,6 +6,8 @@ import type { ToolbarAction } from "@/capabilities/features/toolbar/actions";
 import type { ToolbarTarget } from "@/capabilities/features/toolbar/executor";
 import type { ToolbarActionId, ToolbarItemId } from "@/capabilities/features/toolbar/settings";
 import type {
+	GuidedStep,
+	GuidedView,
 	OptionalActionId,
 	SurfaceFactory,
 	SurfaceModel,
@@ -54,6 +56,8 @@ const HEADING_OPTIONS: ReadonlyArray<{
 ];
 
 const MARGIN_PX = 8;
+/** Below this pane width the guided button keeps only its icon. */
+const NARROW_PANE_PX = 360;
 const BASE = "unisastra-floaty-toolbar";
 const DOCK_CLASS = `${BASE}-dock`;
 
@@ -107,7 +111,11 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 		el.className = cls;
 		return el;
 	}
-	function activatable(el: HTMLElement, label: string, onActivate: () => void): void {
+	function activatable(
+		el: HTMLElement,
+		label: string,
+		onActivate: (event: MouseEvent | KeyboardEvent) => void,
+	): void {
 		el.setAttribute("role", "button");
 		// Obsidian shows a tooltip for aria-label; a title would add the browser's own.
 		el.setAttribute("aria-label", label);
@@ -115,13 +123,13 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 		el.addEventListener("click", (event) => {
 			event.preventDefault();
 			if (!reorder.consumeSuppressClick()) {
-				onActivate();
+				onActivate(event);
 			}
 		});
 		el.addEventListener("keydown", (event) => {
 			if (event.key === "Enter" || event.key === " ") {
 				event.preventDefault();
-				onActivate();
+				onActivate(event);
 			}
 		});
 	}
@@ -449,6 +457,66 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 	root.append(actions);
 	mount.appendChild(root);
 
+	function guidedButton(cls: string, step: () => GuidedStep | null | undefined): HTMLElement {
+		const button = element(`${BASE}-button ${BASE}-${cls}`);
+		activatable(button, "", (event) => {
+			// The second click of a double click, or a held key, must not run the next step.
+			const repeated = (event as MouseEvent).detail > 1 || (event as KeyboardEvent).repeat;
+			const id = step()?.id;
+			if (!(repeated || model?.locked) && id) {
+				host.runGuided(id);
+			}
+		});
+		return button;
+	}
+	let guided: ReturnType<typeof createGuided> | null = null;
+	function createGuided() {
+		const box = element(`${BASE}-guided`);
+		const primary = guidedButton("guided-primary", () => model?.guided?.primary);
+		const icon = element(`${BASE}-guided-icon`, "span");
+		const text = element(`${BASE}-guided-text`, "span");
+		primary.append(icon, text);
+		const secondary = guidedButton("guided-secondary", () => model?.guided?.secondary);
+		box.append(primary, secondary);
+		return { box, icon, primary, secondary, text };
+	}
+	// Changes what differs only: replacing elements would drop focus, and tooltips flicker.
+	function setStep(
+		button: HTMLElement,
+		icon: HTMLElement,
+		step: GuidedStep,
+		locked: boolean,
+	): void {
+		if (button.getAttribute("aria-label") !== step.label) {
+			button.setAttribute("aria-label", step.label);
+		}
+		if (icon.getAttribute("data-step") !== step.icon) {
+			icon.setAttribute("data-step", step.icon);
+			setIcon(icon, step.icon);
+		}
+		button.setAttribute("aria-disabled", String(locked));
+	}
+	function applyGuided(view: GuidedView | null, locked: boolean): void {
+		if (!view) {
+			guided?.box.remove();
+			guided = null;
+			return;
+		}
+		if (!guided) {
+			guided = createGuided();
+			root.insertBefore(guided.box, actions);
+		}
+		const { primary, icon, text, secondary } = guided;
+		setStep(primary, icon, view.primary, locked);
+		if (text.textContent !== view.primary.text) {
+			text.textContent = view.primary.text;
+		}
+		secondary.hidden = !view.secondary;
+		if (view.secondary) {
+			setStep(secondary, secondary, view.secondary, locked);
+		}
+	}
+
 	function optionalItem(id: OptionalActionId, next: SurfaceModel): HTMLElement | null {
 		const view = next.optional[id];
 		if (!view) {
@@ -533,12 +601,15 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 					undim();
 				}
 				applyFocus(next.focused);
+				applyGuided(next.guided, next.locked);
 				picker.content.textContent = label;
 				picker.trigger.setAttribute("aria-label", `Writing mode: ${label}`);
 				root.classList.toggle(`${DOCK_CLASS}-unibody`, next.dockStyle === "unibody");
 				root.classList.toggle(`${DOCK_CLASS}-peek`, !next.expanded);
 				const statusBar = doc.querySelector(".status-bar")?.getBoundingClientRect() ?? null;
-				const overlap = statusBarOverlapPx(mount.getBoundingClientRect(), statusBar);
+				const pane = mount.getBoundingClientRect();
+				root.classList.toggle(`${DOCK_CLASS}-narrow`, pane.width < NARROW_PANE_PX);
+				const overlap = statusBarOverlapPx(pane, statusBar);
 				root.style.setProperty("--unisastra-dock-inset", `${overlap}px`);
 				return;
 			}

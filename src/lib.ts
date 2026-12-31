@@ -44,6 +44,7 @@ import {
 } from "./capabilities/features/journaling/activation";
 import { coreSource } from "./capabilities/features/journaling/core";
 import { journalDockActions } from "./capabilities/features/journaling/dock-actions";
+import { journalGuidedControl } from "./capabilities/features/journaling/guided";
 import { navigatorSource } from "./capabilities/features/journaling/navigator";
 import { journalTickAllowed } from "./capabilities/features/journaling/tick";
 import type RestoreCursorPosition from "./capabilities/features/restore-cursor-position/restore-cursor-position";
@@ -134,6 +135,7 @@ export default class UnisastraCore {
 			(this.commands["writing-focus"] as WritingFocusCommand).writingFocus,
 		);
 		this.toolbar.setOptionalActions(journalDockActions(this));
+		this.toolbar.setGuidedControl(journalGuidedControl(this));
 
 		this.editorExtensions = [
 			writingModeEffects,

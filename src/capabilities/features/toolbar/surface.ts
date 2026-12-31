@@ -3,6 +3,7 @@
 
 // Contract between the controller, which owns targets and lifecycle, and the DOM in
 // components/floaty-toolbar. A host stops answering as soon as its surface is dropped.
+import type { EditorView } from "@codemirror/view";
 import type { WritingMode } from "@/capabilities/settings";
 import type { ToolbarAction } from "./actions";
 import type { ToolbarTarget } from "./executor";
@@ -26,6 +27,24 @@ export interface DockFocus {
 	enableFocusMode: () => void;
 	onChange: (listener: () => void) => () => void;
 }
+export interface GuidedStep {
+	readonly icon: string;
+	readonly id: string;
+	/** Accessible name and tooltip. */
+	readonly label: string;
+}
+export interface GuidedView {
+	readonly primary: GuidedStep & { readonly text: string };
+	readonly secondary: GuidedStep | null;
+	/** The text counts minutes, so the dock redraws when the clock does. */
+	readonly ticking: boolean;
+}
+/** A fixed dock control outside the writer's action list, supplied by composition. */
+export interface GuidedControl {
+	run: (id: string, editor: EditorView) => void;
+	/** Null when this mode has no guided control. */
+	view: (mode: ToolbarModeId, editor: EditorView) => GuidedView | null;
+}
 export interface SurfaceModel {
 	readonly callouts: readonly ToolbarCalloutOption[];
 	/** False restores a dimmed dock. */
@@ -38,6 +57,8 @@ export interface SurfaceModel {
 	readonly expanded: boolean;
 	/** This dock's window is in writing focus. */
 	readonly focused: boolean;
+	/** Only docks show it. */
+	readonly guided: GuidedView | null;
 	readonly headingLevel: number;
 	/** Full stored order, including optional actions that are unavailable right now. */
 	readonly items: readonly ToolbarActionId[];
@@ -59,6 +80,7 @@ export interface SurfaceHost {
 	openCalloutManager: () => void;
 	reorder: (mode: ToolbarModeId, order: ToolbarActionId[]) => void;
 	reportDock: (event: "leave" | "reveal", held: boolean) => void;
+	runGuided: (id: string) => void;
 	runOptional: (id: OptionalActionId) => void;
 	selectMode: (mode: WritingMode) => void;
 	toggleFocus: () => void;

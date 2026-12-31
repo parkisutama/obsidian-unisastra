@@ -74,6 +74,14 @@ export class FakeElement extends Listeners {
 	setAttribute(key: string, value: string) {
 		this.attributes.set(key, value);
 	}
+	getAttribute(key: string) {
+		return this.attributes.get(key) ?? null;
+	}
+	insertBefore(child: FakeElement, next: FakeElement) {
+		child.remove();
+		child.parent = this;
+		this.children.splice(this.children.indexOf(next), 0, child);
+	}
 	removeAttribute(key: string) {
 		this.attributes.delete(key);
 	}
@@ -160,14 +168,23 @@ export class FakeDocument extends Listeners {
 	readonly frames = new Map<number, () => void>();
 	readonly timers = new Map<number, () => void>();
 	readonly intervals = new Set<number>();
+	/** Milliseconds asked for by each timeout still pending. */
+	readonly delays = new Map<number, number>();
 	readonly defaultView = {
 		innerWidth: 1000,
 		innerHeight: 800,
 		navigator: { clipboard: { readText: () => Promise.resolve("https://example.com") } },
 		requestAnimationFrame: (run: () => void) => this.add(this.frames, run),
 		cancelAnimationFrame: (id: number) => this.frames.delete(id),
-		setTimeout: (run: () => void) => this.add(this.timers, run),
-		clearTimeout: (id: number) => this.timers.delete(id),
+		setTimeout: (run: () => void, ms = 0) => {
+			const id = this.add(this.timers, run);
+			this.delays.set(id, ms);
+			return id;
+		},
+		clearTimeout: (id: number) => {
+			this.delays.delete(id);
+			return this.timers.delete(id);
+		},
 		setInterval: () => {
 			this.intervals.add(++this.sequence);
 			return this.sequence;
@@ -196,6 +213,7 @@ export class FakeDocument extends Listeners {
 	run(queue: "frames" | "timers") {
 		const pending = [...this[queue].values()];
 		this[queue].clear();
+		if (queue === "timers") this.delays.clear();
 		for (const run of pending) {
 			run();
 		}

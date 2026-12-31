@@ -199,6 +199,8 @@ export function journalWorkspace(docs = [new FakeDocument()]) {
 			state: EditorState.create(),
 			dispatch: vi.fn((spec: TransactionSpec) => {
 				cm.state = cm.state.update(spec).state;
+				// As the editor extension does after a transaction.
+				controller.changed(view);
 			}),
 			coordsAtPos: () => ({ top: 400, bottom: 420, left: 300, right: 300 }),
 			focus: vi.fn(() => {
