@@ -41,14 +41,14 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T02 | passed | Dikerjakan Claude Sonnet. `writing-mode-active.test.ts`: masuk lewat command, keluar lewat Manual dan Normal, editor lain serta teks, seleksi dan undo identik. Dropdown memakai daftar yang sama dengan dock, jadi Manual pindah ke urutan terakhir. JM-A4 native belum diuji. |
 | JM-T03 | passed | Dikerjakan MiMo V2.6 Flash Free, klaim kunci diperiksa ulang. Lihat [bukti API kalender](#bukti-api-kalender). |
 | JM-T04 | passed | Dikerjakan DeepSeek V4.1 Flash Free, inti pencocokan diringkas saat integrasi. `journal-path.test.ts`: pola ISO dan subfolder bertingkat, tahun kabisat, tahun induk salah, traversal, event T0900 dan catatan pekanan ditolak, serta setiap hari 2023 sampai 2028 bolak-balik. |
-| JM-T05 | passed | Dikerjakan DeepSeek V4.1 Flash Free, dirapikan saat integrasi. `journal-core.test.ts`: bawaan, folder dan format kustom, tahun kabisat, plugin mati, bentuk data tidak dikenal, perubahan pengaturan langsung terbaca, dan objek beku membuktikan tidak ada tulis atau pemanggilan method internal. Uji native belum dijalankan. |
-| JM-T06 | passed | Dikerjakan DeepSeek V4.1 Flash Free, dirapikan saat integrasi. `journal-navigator.test.ts`: pola `timeline` bertingkat, profil aktif, mode Daily Notes mengikuti Core, setiap keadaan tidak tersedia, serta Auto saat sejalan dan bertentangan. Uji native belum dijalankan. |
+| JM-T05 | passed | Dikerjakan DeepSeek V4.1 Flash Free, dirapikan saat integrasi. `journal-core.test.ts`: bawaan, folder dan format kustom, tahun kabisat, plugin mati, bentuk data tidak dikenal, perubahan pengaturan langsung terbaca, dan objek beku membuktikan tidak ada tulis atau pemanggilan method internal. Lihat [uji native deteksi](#uji-native-deteksi). |
+| JM-T06 | passed | Dikerjakan DeepSeek V4.1 Flash Free, dirapikan saat integrasi. `journal-navigator.test.ts`: pola `timeline` bertingkat, profil aktif, mode Daily Notes mengikuti Core, setiap keadaan tidak tersedia, serta Auto saat sejalan dan bertentangan. Lihat [uji native deteksi](#uji-native-deteksi). |
 | JM-T07 | passed | Dikerjakan DeepSeek V4.1 Flash Free dengan penyedia tiruan. `journal-resolution.test.ts`: sumber sejalan digabung, konflik menolak Auto, pilihan eksplisit tidak pernah pindah sumber, dan tidak ada jalur tulis. JM-A2/A3 per sumber nyata menunggu JM-T05 dan JM-T06. |
-| JM-T08 | passed | Dikerjakan Claude Sonnet. `journal-activation.test.ts` dan `settings-navigation.test.ts`: daily A ke B ke manuskrip memulihkan baseline pertama, dua leaf dan popout tiruan, pilihan manual dan tersimpan menang, rename, konflik sumber, hasil terlambat dan unload. Deteksi hanya membaca path. Core dan Navigator masih placeholder sampai JM-T05 dan JM-T06 digabung. JM-A4 dan WM-A3 native belum diuji. |
+| JM-T08 | passed | Dikerjakan Claude Sonnet. `journal-activation.test.ts` dan `settings-navigation.test.ts`: daily A ke B ke manuskrip memulihkan baseline pertama, dua leaf dan popout tiruan, pilihan manual dan tersimpan menang, rename, konflik sumber, hasil terlambat dan unload. Deteksi hanya membaca path. Lihat [uji native deteksi](#uji-native-deteksi). |
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
 | JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. |
 | JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. |
-| JM-T12 | pending | — |
+| JM-T12 | running | Dikerjakan Claude Sonnet. Navigator hanya navigasi karena tidak punya API pembuatan catatan. |
 | JM-T13 | pending | — |
 | JM-END | pending | — |
 
@@ -85,3 +85,17 @@ dihapus kembali. Ini bukan acceptance maintainer.
   mengubah token waktu. Checkbox dan block ID utuh, fokus kembali ke editor.
 - Migrasi hanya menambah grup `journaling` dan presetnya. Catatan lain tidak berubah.
 - Belum diuji: keyboard dan IME nyata, Escape, fold, fokus outline, popout, dan mobile.
+
+### Uji native deteksi
+
+1 Januari 2027 · `univault`, Obsidian 1.16.2 desktop Linux, Notebook Navigator 3.6.2, lewat CLI.
+Ini bukan acceptance maintainer.
+
+- Navigator menghasilkan `timeline/2027/2027-01/2027-01-01.md` dan Core `2027-01-01.md` untuk hari
+  yang sama. Dengan Auto, konflik itu tidak mengganti mode. Memilih Navigator mengaktifkan Journaling.
+- Pada split, hanya pane yang membuka daily note berganti mode. Kembali ke manuskrip atau mematikan
+  deteksi memulihkan mode awal. Pilihan manual Editing bertahan saat fokus berpindah.
+- Isi catatan dan pengaturan Notebook Navigator tidak berubah.
+- Mononote aktif di vault ini. Bila daily note sudah terbuka di tab lain, tab kedua ditutup atau
+  kembali ke catatan sebelumnya setelah mendapat fokus.
+- Belum diuji: popout, rename, mobile, screen reader, dan halaman Settings secara visual.
