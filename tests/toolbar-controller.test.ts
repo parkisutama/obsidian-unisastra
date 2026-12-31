@@ -367,6 +367,21 @@ describe("TB-02 mode picker and auto-hide", () => {
 		expect(a.dock().classes()).toContain(PEEK);
 	});
 
+	it("keeps keyboard focus on the trigger when a menu action is refused", async () => {
+		const f = fixture();
+		const a = f.editor();
+		a.cm.dispatch({ selection: { anchor: 0 } });
+		a.activate();
+		f.flush();
+		const trigger = a.dock().labelled("Insert callout") as FakeElement;
+		trigger.focus();
+		trigger.fire("keydown", { key: "Enter" });
+		a.doc.activeElement?.fire("keydown", { key: "Enter" });
+		await vi.waitFor(() => expect(notices).toHaveLength(1));
+		expect(f.menuRows()).toHaveLength(0);
+		expect(a.doc.activeElement).toBe(trigger);
+	});
+
 	it("changes the dock's own editor, not the focused one", () => {
 		const f = fixture();
 		const a = f.editor();

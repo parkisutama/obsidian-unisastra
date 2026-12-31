@@ -196,7 +196,8 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			row.tabIndex = -1;
 			row.textContent = item.label;
 			row.addEventListener("click", () => {
-				close(false);
+				// A refused action leaves focus here; an accepted one moves it to the editor.
+				close(true);
 				item.onSelect();
 			});
 			panel.appendChild(row);
