@@ -119,3 +119,8 @@ Ini bukan acceptance maintainer.
 - Daftar aksi Journaling di `univault` sudah tersimpan oleh versi sebelumnya, jadi tidak diisi ulang.
   Pengguna menambahkannya lewat Settings.
 - Belum diuji: popout, IME nyata, dan toolbar mobile.
+
+### Umpan balik maintainer
+
+1 Januari 2027 · Journaling di desktop dinyatakan cukup baik. Popup durasi perlu format 24 jam
+dan tata letak yang lebih lapang. Perbaikan dikerjakan Claude Sonnet dengan ID JM-T11.

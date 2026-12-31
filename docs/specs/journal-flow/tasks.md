@@ -1,0 +1,29 @@
+# TASKS 06: alur jurnal terpandu
+
+Disetujui maintainer pada 1 Januari 2027. [Spec](spec.md) · [plan](plan.md).
+
+| ID | Prasyarat | Kebutuhan | Area | Hasil uji |
+| --- | --- | --- | --- | --- |
+| JF-T01 | JM-T09 | JF-02, 03, 05 | `src/cm6/journal-day.ts` | Kegiatan berjalan, akhir terakhir, dan titik sisip dari teks. Tugas masa depan, sub-poin, kode dan struktur ambigu. |
+| JF-T02 | JF-T01 | JF-02, 04, 05 | `journaling/flow.ts` | Mulai, Selesai, Baru selesai, refleksi kosong, satu undo, dan semua penolakan. |
+| JF-T03 | JF-T02 | JF-01, 07 | toolbar dan dock | Label mengikuti teks, durasi per menit, dua pane, popout dan unload. |
+| JF-T04 | JF-T02 | JF-01, 08 | command, Open Today | Tiga command, catatan lain, catatan belum ada, dan sumber bertentangan. |
+| JF-T05 | JF-T02 | JF-04 | `src/cm6/` | Centang manual mengisi jam. Sync, undo dan tempel tidak. |
+| JF-T06 | JF-T01 | JF-06 | `src/cm6/`, Settings | Huruf pertama, IME, tempel, undo, sub-poin, catatan kemarin dan sakelar. |
+| JF-T07 | — | JF-09 | `settings.ts` | Default baru dan preset tersimpan utuh. |
+| JF-END | semua | JF-A1–A5 | dokumentasi | `verify`, QA desktop, popout, Android dan iOS. |
+
+## Bukti eksekusi
+
+Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](../writing-initiative.md).
+
+| ID | Status | Bukti |
+| --- | --- | --- |
+| JF-T01 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
+| JF-T02 | pending | — |
+| JF-T03 | pending | — |
+| JF-T04 | pending | — |
+| JF-T05 | pending | — |
+| JF-T06 | pending | — |
+| JF-T07 | pending | — |
+| JF-END | pending | — |

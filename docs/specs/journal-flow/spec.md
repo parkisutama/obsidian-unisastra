@@ -1,6 +1,6 @@
 # Alur jurnal terpandu
 
-SPECIFY 06 · usulan 1 Januari 2027, menunggu persetujuan maintainer. Belum ada kode.
+SPECIFY 06 disetujui maintainer pada 1 Januari 2027 sebagai dasar [PLAN](plan.md).
 Bergantung pada [Journaling Mode](../journaling-mode/spec.md) dan [dock](../dual-toolbar/spec.md).
 
 ## Masalah dan tujuan
