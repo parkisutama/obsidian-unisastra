@@ -31,4 +31,7 @@ export const MOBILE_COMMAND_IDS: ReadonlySet<string> = new Set([
 	"new-journal-entry",
 	"set-journal-duration",
 	"open-journal-today",
+	"start-journal-activity",
+	"finish-journal-activity",
+	"log-finished-activity",
 ]);

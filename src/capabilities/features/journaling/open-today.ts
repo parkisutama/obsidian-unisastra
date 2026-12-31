@@ -111,8 +111,8 @@ async function openFile(app: App, file: TFile): Promise<void> {
 	app.workspace.setActiveLeaf(leaf, { focus: true });
 }
 
-/** Opens what is at the path, or says why it cannot. False means the path is free. */
-async function openExisting(app: App, path: string): Promise<boolean> {
+/** Opens what is at the path (true), or says why it cannot (false). Null: the path is free. */
+async function openExisting(app: App, path: string): Promise<boolean | null> {
 	const found = app.vault.getAbstractFileByPath(path);
 	if (found instanceof TFile) {
 		await openFile(app, found);
@@ -120,15 +120,15 @@ async function openExisting(app: App, path: string): Promise<boolean> {
 	}
 	if (found instanceof TFolder) {
 		new Notice(`${path} is a folder, so today's journal cannot be opened.`);
-		return true;
+		return false;
 	}
 	const lower = path.toLowerCase();
 	const other = app.vault.getAllLoadedFiles().find((item) => item.path.toLowerCase() === lower);
 	if (other) {
 		new Notice(`${other.path} differs from ${path} only in letter case. Rename it first.`);
-		return true;
+		return false;
 	}
-	return false;
+	return null;
 }
 
 function missingFolder(app: App, path: string): boolean {
@@ -140,19 +140,21 @@ function missingFolder(app: App, path: string): boolean {
 	return true;
 }
 
-async function createNote(app: App, path: string): Promise<void> {
+async function createNote(app: App, path: string): Promise<boolean> {
 	let file: TFile;
 	try {
 		file = await app.vault.create(path, "");
 	} catch (error) {
 		// Someone else may have created it first. Open theirs; never write over it.
-		if (!(await openExisting(app, path))) {
+		const opened = await openExisting(app, path);
+		if (opened === null) {
 			console.error("Unisastra: creating today's journal failed.", error);
 			new Notice(`Could not create ${path}.`);
 		}
-		return;
+		return opened === true;
 	}
 	await openFile(app, file);
+	return true;
 }
 
 async function openOrCreate(
@@ -161,39 +163,41 @@ async function openOrCreate(
 	confirm: CreatePrompt,
 	now: () => Date,
 	signal: AbortSignal,
-): Promise<void> {
+): Promise<boolean> {
 	const { app } = tm.plugin;
 	const { path } = today;
-	if (await openExisting(app, path)) {
-		return;
+	const existing = await openExisting(app, path);
+	if (existing !== null) {
+		return existing;
 	}
 	// Core and Navigator have no public way to create a note from their template.
 	if (tm.settings.journaling.source !== "custom") {
 		const names = today.sources.map((id) => SOURCE_NAMES[id]).join(" or ");
 		new Notice(`Today's journal does not exist yet. Create it from ${names}: ${path}`);
-		return;
+		return false;
 	}
 	if (missingFolder(app, path)) {
-		return;
+		return false;
 	}
 	const asked = fingerprint(tm, today);
 	if (!(await confirm(app, path, signal)) || signal.aborted) {
-		return;
+		return false;
 	}
 	const current = resolveToday(tm, now);
 	if ("reason" in current || fingerprint(tm, current) !== asked) {
 		new Notice("The date or journal settings changed. Run open today's journal again.");
-		return;
+		return false;
 	}
-	if ((await openExisting(app, path)) || missingFolder(app, path)) {
-		return;
+	const appeared = await openExisting(app, path);
+	if (appeared !== null) {
+		return appeared;
 	}
-	await createNote(app, path);
+	return !missingFolder(app, path) && createNote(app, path);
 }
 
 interface State {
 	unload: AbortController;
-	running: Map<string, Promise<void>>;
+	running: Map<string, Promise<boolean>>;
 }
 
 const states = new WeakMap<UnisastraCore, State>();
@@ -212,19 +216,20 @@ function stateOf(tm: UnisastraCore): State {
 /**
  * Opens today's daily note, offering to create it for the custom source only. Needs no editor.
  * Calls for the same path share one operation, so there is one dialog and one file.
+ * Resolves to false when the note was not opened; the reason has been said by then.
  */
 export function openTodayJournal(
 	tm: UnisastraCore,
 	confirm: CreatePrompt = openCreateModal,
 	now: () => Date = () => new Date(),
-): Promise<void> {
+): Promise<boolean> {
 	if (!tm.toolbar.platformAllowed()) {
-		return Promise.resolve();
+		return Promise.resolve(false);
 	}
 	const today = resolveToday(tm, now);
 	if ("reason" in today) {
 		new Notice(`Cannot open today's journal. ${today.reason}.`);
-		return Promise.resolve();
+		return Promise.resolve(false);
 	}
 	const { running, unload } = stateOf(tm);
 	const key = today.path.toLowerCase();
@@ -234,6 +239,7 @@ export function openTodayJournal(
 			.catch((error: unknown) => {
 				console.error("Unisastra: opening today's journal failed.", error);
 				new Notice("Could not open today's journal.");
+				return false;
 			})
 			.finally(() => running.delete(key));
 		running.set(key, operation);

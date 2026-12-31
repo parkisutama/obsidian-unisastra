@@ -588,7 +588,7 @@ describe("JM-T13 mobile", () => {
 			expect(MOBILE_COMMAND_IDS.has(id)).toBe(true);
 		}
 		expect(MOBILE_COMMAND_IDS.has("extract-journal-entry")).toBe(false);
-		expect(MOBILE_COMMAND_IDS.size).toBe(25);
+		expect(MOBILE_COMMAND_IDS.size).toBe(28);
 	});
 
 	it("keeps journal commands respecting platformAllowed", () => {
@@ -607,7 +607,7 @@ describe("JM-T13 mobile", () => {
 				},
 			]),
 		);
-		expect(registered.size).toBe(3);
+		expect(registered.size).toBe(6);
 		const checks = [
 			() => registered.get("new-journal-entry")?.editorCheckCallback?.(true, { cm: a.view }),
 			() => registered.get("set-journal-duration")?.editorCheckCallback?.(true, { cm: a.view }),

@@ -68,7 +68,7 @@ describe("getCommands", () => {
 describe("TB-03 mobile commands", () => {
 	const ids = Object.values(getCommands(stubCore())).map((command) => command.commandKey);
 
-	it("allowlist mobile tepat 25 ID, all registered under their existing names", () => {
+	it("allowlist mobile tepat 28 ID, all registered under their existing names", () => {
 		expect([...MOBILE_COMMAND_IDS].sort()).toEqual(
 			[
 				...["idea", "writing", "editing", "normal", "none"].map((m) => `set-writing-mode-${m}`),
@@ -81,9 +81,12 @@ describe("TB-03 mobile commands", () => {
 				"new-journal-entry",
 				"set-journal-duration",
 				"open-journal-today",
+				"start-journal-activity",
+				"finish-journal-activity",
+				"log-finished-activity",
 			].sort(),
 		);
-		expect(MOBILE_COMMAND_IDS.size).toBe(25);
+		expect(MOBILE_COMMAND_IDS.size).toBe(28);
 		expect(ids).toEqual(expect.arrayContaining([...MOBILE_COMMAND_IDS, "manage-callouts"]));
 	});
 
