@@ -20,6 +20,8 @@ import { openDurationModal } from "./duration-modal";
 export interface DurationRequest {
 	start: JournalTime;
 	initialEnd: JournalTime;
+	/** Read when the writer chooses Now */
+	now: () => JournalTime;
 }
 
 /** Resolves to the chosen end, or null when the writer cancels */
@@ -47,39 +49,125 @@ export function planDuration(doc: Text, from: number, to: number, tabSize: numbe
 	return result.ok ? result : { ok: false, message: REFUSALS[result.reason] };
 }
 
+export type DurationField = "end" | "duration";
+
+type DurationError = { kind: "error"; field: DurationField; message: string };
+
 export type DurationOutcome =
 	| { kind: "save"; end: JournalTime }
-	| { kind: "error" | "confirm"; message: string }
-	| { kind: "ignore" };
+	| { kind: "confirm"; message: string }
+	| { kind: "ignore" }
+	| DurationError;
 
-const INPUT_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/;
+const TIME_RE = /^(\d{1,2})[:.]?(\d{2})$/;
+const MINUTES_RE = /^\d{1,4}$/;
+const DAY = 24 * 60;
 
 const minutes = ({ hour, minute }: JournalTime) => hour * 60 + minute;
 
-/** The modal's state, kept apart from the DOM */
-export function createDurationForm(start: JournalTime, initialEnd: JournalTime) {
+function parseTime(text: string): JournalTime | null {
+	const match = TIME_RE.exec(text.trim());
+	const hour = Number(match?.[1]);
+	const minute = Number(match?.[2]);
+	return match && hour < 24 && minute < 60 ? { hour, minute } : null;
+}
+
+function parseMinutes(text: string): number | null {
+	const value = MINUTES_RE.test(text.trim()) ? Number(text) : 0;
+	return value >= 1 && value < DAY ? value : null;
+}
+
+/** The modal's state, kept apart from the DOM. `value` is the end field as typed. */
+export function createDurationForm(
+	start: JournalTime,
+	initialEnd: JournalTime,
+	now: () => JournalTime,
+) {
+	const lengthTo = (end: JournalTime) => (minutes(end) - minutes(start) + DAY) % DAY;
 	let value = formatTime(initialEnd);
+	let duration = String(lengthTo(initialEnd) || "");
 	let confirming = false;
 	let saved = false;
+
+	const endError = (): DurationError | null => {
+		const end = parseTime(value);
+		let message = "";
+		if (!end) {
+			message = "Enter a 24-hour time, like 09:35.";
+		} else if (lengthTo(end) === 0) {
+			message = "The end time must differ from the start time.";
+		}
+		return message ? { kind: "error", field: "end", message } : null;
+	};
+	const durationError = (): DurationError | null =>
+		parseMinutes(duration) === null
+			? { kind: "error", field: "duration", message: `Enter 1 to ${DAY - 1} whole minutes.` }
+			: null;
+
+	// An invalid or zero-length end leaves the duration as it was.
+	const setValue = (next: string): void => {
+		value = next;
+		confirming = false;
+		const end = parseTime(next);
+		if (end && lengthTo(end)) {
+			duration = String(lengthTo(end));
+		}
+	};
+	const setDuration = (next: string): void => {
+		duration = next;
+		confirming = false;
+		const length = parseMinutes(next);
+		if (length !== null) {
+			const end = (minutes(start) + length) % DAY;
+			value = formatTime({ hour: Math.floor(end / 60), minute: end % 60 });
+		}
+	};
+	const normalize = (): void => {
+		const end = parseTime(value);
+		if (end) {
+			value = formatTime(end);
+		}
+	};
+
 	return {
 		get value() {
 			return value;
 		},
-		setValue(next: string): void {
-			value = next;
-			confirming = false;
+		get duration() {
+			return duration;
+		},
+		get nextDay() {
+			const end = parseTime(value);
+			return end !== null && minutes(end) < minutes(start);
+		},
+		setValue,
+		setDuration,
+		/** A quick choice */
+		choose(length: number): DurationError | null {
+			setDuration(String(length));
+			return null;
+		},
+		chooseNow(): DurationError | null {
+			setValue(formatTime(now()));
+			return endError();
+		},
+		/** Leaving a field tidies it; it never drops a pending confirmation */
+		blur(field: DurationField): DurationError | null {
+			if (field === "duration") {
+				return durationError();
+			}
+			normalize();
+			return endError();
 		},
 		submit(): DurationOutcome {
 			if (saved) {
 				return { kind: "ignore" };
 			}
-			const match = INPUT_TIME_RE.exec(value);
-			if (!match) {
-				return { kind: "error", message: "Enter an end time." };
-			}
-			const end = { hour: Number(match[1]), minute: Number(match[2]) };
-			if (minutes(end) === minutes(start)) {
-				return { kind: "error", message: "The end time must differ from the start time." };
+			normalize();
+			const error = endError() ?? durationError();
+			const end = parseTime(value);
+			if (error || !end) {
+				return error ?? { kind: "ignore" };
 			}
 			if (minutes(end) < minutes(start) && !confirming) {
 				confirming = true;
@@ -140,10 +228,14 @@ export async function setJournalDuration(
 	}
 
 	const { start, end: current } = plan.entry.time;
-	const time = now();
+	const clockTime = (): JournalTime => {
+		const time = now();
+		return { hour: time.getHours(), minute: time.getMinutes() };
+	};
 	const end = await prompt(tm.plugin.app, {
 		start,
-		initialEnd: current ?? { hour: time.getHours(), minute: time.getMinutes() },
+		initialEnd: current ?? clockTime(),
+		now: clockTime,
 	});
 	if (end) {
 		const issue = guard(target, view, plan.entry);

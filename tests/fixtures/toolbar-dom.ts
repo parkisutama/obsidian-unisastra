@@ -74,6 +74,13 @@ export class FakeElement extends Listeners {
 	setAttribute(key: string, value: string) {
 		this.attributes.set(key, value);
 	}
+	removeAttribute(key: string) {
+		this.attributes.delete(key);
+	}
+	selected = false;
+	select() {
+		this.selected = true;
+	}
 	appendChild(child: FakeElement) {
 		child.remove();
 		child.parent = this;

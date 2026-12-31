@@ -314,7 +314,7 @@ function submitDuration(target: Editor, end: string): Promise<void> {
 	expect(modals).toHaveLength(1);
 	const input = (host.contentEl as FakeElement)
 		.all()
-		.find((el) => (el as FakeElement & { type?: string }).type === "time") as
+		.find((el) => el.attributes.get("id") === "unisastra-duration-end") as
 		| (FakeElement & { value: string })
 		| undefined;
 	if (!input) {

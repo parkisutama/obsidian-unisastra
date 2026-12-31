@@ -57,6 +57,8 @@ afterEach(() => {
 
 const t = (hour: number, minute = 0): JournalTime => ({ hour, minute });
 const clock = () => new Date(2026, 11, 31, 9, 45);
+const formAt = (start: JournalTime, end: JournalTime, now = t(9, 45)) =>
+	createDurationForm(start, end, () => now);
 const answer = (end: JournalTime | null) => vi.fn<DurationPrompt>(async () => end);
 const run = (e: JournalEditor, prompt: DurationPrompt) =>
 	setJournalDuration(e.tm, e.view, prompt, clock);
@@ -113,7 +115,9 @@ describe("JM-03 duration edit", () => {
 		const e = journalEditor(text);
 		const prompt = answer(null);
 		await run(e, prompt);
-		expect(prompt.mock.calls[0]?.[1]).toEqual({ start: t(9), initialEnd });
+		const request = prompt.mock.calls[0]?.[1];
+		expect(request).toEqual({ start: t(9), initialEnd, now: expect.any(Function) });
+		expect(request?.now()).toEqual(t(9, 45));
 	});
 
 	it.each([
@@ -217,97 +221,288 @@ describe("JM-03 duration edit", () => {
 
 describe("duration form", () => {
 	it("saves a later end once", () => {
-		const form = createDurationForm(t(9), t(9, 45));
+		const form = formAt(t(9), t(9, 45));
 		expect(form.value).toBe("09:45");
 		expect(form.submit()).toEqual({ kind: "save", end: t(9, 45) });
 		expect(form.submit()).toEqual({ kind: "ignore" });
 	});
 
-	it.each(["09:00", "", "25:00"])("rejects the end %j", (value) => {
-		const form = createDurationForm(t(9), t(10));
-		form.setValue(value);
-		expect(form.submit()).toMatchObject({ kind: "error" });
-		expect(form.submit()).toMatchObject({ kind: "error" });
+	it.each(["9:35", "09:35", "0935", "935", "9.35"])("reads %j as 09:35", (value) => {
+		const blurred = formAt(t(9), t(10));
+		blurred.setValue(value);
+		expect(blurred.blur("end")).toBeNull();
+		expect(blurred.value).toBe("09:35");
+		const saved = formAt(t(9), t(10));
+		saved.setValue(value);
+		expect(saved.submit()).toEqual({ kind: "save", end: t(9, 35) });
+		expect(saved.value).toBe("09:35");
 	});
 
-	it("asks twice before crossing midnight, and again after a change", () => {
-		const form = createDurationForm(t(23), t(1));
-		expect(form.submit()).toMatchObject({ kind: "confirm", message: /next day/ });
-		form.setValue("02:00");
+	it.each(["", "24:00", "25:00", "9:5", "12:60", "95", "9-35", "9:35 AM", "1:35pm", "09:35:00"])(
+		"rejects the end %j and keeps the duration",
+		(value) => {
+			const form = formAt(t(9), t(10));
+			form.setValue(value);
+			const error = { kind: "error", field: "end", message: expect.stringMatching(/24-hour/) };
+			expect(form.blur("end")).toEqual(error);
+			expect(form.submit()).toEqual(error);
+			expect(form.submit()).toEqual(error);
+			expect(form.value).toBe(value);
+			expect(form.duration).toBe("60");
+			expect(form.nextDay).toBe(false);
+		},
+	);
+
+	it("refuses an end equal to the start", () => {
+		const form = formAt(t(9), t(10));
+		form.setValue("900");
+		expect(form.submit()).toMatchObject({ kind: "error", field: "end", message: /differ/ });
+		expect(form.duration).toBe("60");
+	});
+
+	it.each([
+		[t(9), t(9, 45), "45"],
+		[t(9), t(9), ""],
+		[t(23), t(1), "120"],
+	])("starts from %j to %j with the duration %j", (start, end, duration) => {
+		expect(formAt(start, end).duration).toBe(duration);
+	});
+
+	it("keeps the duration in step with the end", () => {
+		const form = formAt(t(9), t(9, 45));
+		form.setValue("1035");
+		expect([form.duration, form.nextDay]).toEqual(["95", false]);
+		form.setValue("8:59");
+		expect([form.duration, form.nextDay]).toEqual(["1439", true]);
+	});
+
+	it.each([
+		["1", "09:01", false],
+		["45", "09:45", false],
+		["900", "00:00", true],
+		["1439", "08:59", true],
+	])("turns %s minutes into the end %s", (duration, end, nextDay) => {
+		const form = formAt(t(9), t(10));
+		form.setDuration(duration);
+		expect([form.value, form.duration, form.nextDay]).toEqual([end, duration, nextDay]);
+		expect(form.blur("duration")).toBeNull();
+	});
+
+	it.each(["", "0", "1440", "-5", "1.5", "1e2", "abc"])(
+		"rejects the duration %j and keeps the end",
+		(duration) => {
+			const form = formAt(t(9), t(10));
+			form.setDuration(duration);
+			const error = { kind: "error", field: "duration", message: expect.stringMatching(/1439/) };
+			expect(form.blur("duration")).toEqual(error);
+			expect(form.submit()).toEqual(error);
+			expect([form.value, form.duration]).toEqual(["10:00", duration]);
+		},
+	);
+
+	it.each([15, 30, 45, 60])("sets the end %i minutes after the start", (length) => {
+		const form = formAt(t(9), t(10));
+		form.setValue("nonsense");
+		expect(form.choose(length)).toBeNull();
+		expect(form.submit()).toEqual({ kind: "save", end: t(length === 60 ? 10 : 9, length % 60) });
+		expect(form.duration).toBe(String(length));
+	});
+
+	it("reads the time when Now is chosen, not when the form opened", () => {
+		let time = t(9, 45);
+		const form = createDurationForm(t(9), t(9, 45), () => time);
+		time = t(10, 5);
+		expect(form.chooseNow()).toBeNull();
+		expect([form.value, form.duration]).toEqual(["10:05", "65"]);
+	});
+
+	it("says at once that Now equals the start", () => {
+		const form = formAt(t(9), t(10), t(9));
+		expect(form.chooseNow()).toMatchObject({ kind: "error", field: "end", message: /differ/ });
+		expect([form.value, form.duration]).toEqual(["09:00", "60"]);
+	});
+
+	it.each<[string, (form: ReturnType<typeof formAt>) => unknown]>([
+		["a quick choice", (form) => form.choose(120)],
+		["Now", (form) => form.chooseNow()],
+		["a duration", (form) => form.setDuration("120")],
+		["an end", (form) => form.setValue("01:00")],
+	])("asks twice before crossing midnight after %s", (_name, change) => {
+		const form = formAt(t(23), t(0, 30), t(1));
 		expect(form.submit()).toMatchObject({ kind: "confirm" });
-		expect(form.submit()).toEqual({ kind: "save", end: t(2) });
+		change(form);
+		expect(form.nextDay).toBe(true);
+		expect(form.submit()).toMatchObject({ kind: "confirm", message: /next day/ });
+		expect(form.submit()).toMatchObject({ kind: "save" });
+	});
+
+	it("keeps a pending confirmation when a field only loses focus", () => {
+		const form = formAt(t(23), t(1));
+		form.setValue("100");
+		expect(form.submit()).toMatchObject({ kind: "confirm" });
+		expect(form.blur("end")).toBeNull();
+		expect(form.blur("duration")).toBeNull();
+		expect(form.submit()).toEqual({ kind: "save", end: t(1) });
 	});
 });
 
 describe("duration modal", () => {
-	function open() {
+	function open(start = t(23), initialEnd = t(23, 30), now = t(23, 40)) {
 		const doc = new FakeDocument();
 		const contentEl = doc.createElement();
 		host.contentEl = contentEl;
-		const result = openDurationModal({} as never, { start: t(23), initialEnd: t(23, 30) });
+		const result = openDurationModal({} as never, { start, initialEnd, now: () => now });
 		const modal = modals[0] as { title: string; closed: number; close: () => void };
-		const node = (match: (el: FakeElement & { type?: string; value?: string }) => boolean) =>
-			contentEl.all().find(match) as FakeElement & { value: string };
-		const input = node((el) => el.type === "time");
+		type Node = FakeElement & { type: string; value: string; selected: boolean };
+		const all = () => contentEl.all() as Node[];
+		const node = (match: (el: Node) => boolean) => all().find(match) as Node;
+		const byId = (id: string) => node((el) => el.attributes.get("id") === id);
+		const labelled = (text: string) =>
+			byId(
+				node((el) => el.textContent === text && el.attributes.has("for")).attributes.get(
+					"for",
+				) as string,
+			);
+		const end = labelled("End");
+		const duration = labelled("Duration");
+		const message = node((el) => el.attributes.get("role") === "alert");
 		return {
+			all,
+			byId,
 			contentEl,
 			doc,
-			input,
+			end,
+			duration,
+			message,
 			modal,
 			result,
-			form: input.parent?.parent as FakeElement,
+			form: node((el) => el.className === "unisastra-duration-form"),
 			button: (text: string) => node((el) => el.textContent === text),
-			alert: () => node((el) => el.attributes.get("role") === "alert").textContent,
+			hint: () => node((el) => el.textContent === "next day"),
+			type: (input: Node, value: string) => {
+				input.value = value;
+				input.fire("input");
+			},
 		};
 	}
 
-	it("shows the start, a labelled prefilled input and focuses it", () => {
+	it("shows the start and two labelled, prefilled fields, with End selected", () => {
 		const m = open();
 		expect(m.modal.title).toBe("Set entry duration");
-		expect(m.contentEl.all().map((el) => el.textContent)).toContain("Starts at 23:00.");
-		expect(m.input.value).toBe("23:30");
-		expect(m.input.parent?.textContent).toBe("End time");
-		expect(m.doc.activeElement).toBe(m.input);
+		const texts = m.all().map((el) => el.textContent);
+		expect(texts).toContain("Start");
+		expect(texts).toContain("23:00");
+		expect([m.end.value, m.duration.value]).toEqual(["23:30", "30"]);
+		expect(m.doc.activeElement).toBe(m.end);
+		expect(m.end.selected).toBe(true);
 	});
 
-	it("Enter saves once", async () => {
+	it("uses plain text fields, never the system time input", () => {
 		const m = open();
-		m.input.fire("keydown", { key: "Enter" });
+		expect(m.all().map((el) => el.type)).not.toContain("time");
+		for (const input of [m.end, m.duration]) {
+			expect(input.type).toBe("text");
+			expect(input.attributes.get("inputmode")).toBe("numeric");
+			expect(input.attributes.get("autocomplete")).toBe("off");
+		}
+		expect(m.end.attributes.get("placeholder")).toBe("HH:mm");
+	});
+
+	it("names the duration field with its unit", () => {
+		const m = open();
+		const ids = m.duration.attributes.get("aria-labelledby")?.split(" ") ?? [];
+		expect(ids.map((id) => m.byId(id).textContent)).toEqual(["Duration", "min"]);
+	});
+
+	it("keeps both fields in step and marks the next day before saving", () => {
+		const m = open();
+		expect(m.hint().hidden).toBe(true);
+		m.type(m.end, "0015");
+		expect(m.end.value).toBe("0015");
+		expect(m.duration.value).toBe("75");
+		expect(m.hint().hidden).toBe(false);
+		expect(m.end.attributes.get("aria-describedby")).toBe(m.hint().attributes.get("id"));
+		m.type(m.duration, "20");
+		expect(m.end.value).toBe("23:20");
+		expect(m.hint().hidden).toBe(true);
+		expect(m.end.attributes.has("aria-describedby")).toBe(false);
+	});
+
+	it("normalises the end on blur", () => {
+		const m = open();
+		m.type(m.end, "2345");
+		m.end.fire("blur");
+		expect(m.end.value).toBe("23:45");
+	});
+
+	it.each([
+		["end", "24:00"],
+		["duration", "0"],
+	] as const)("links an inline error to the %s field until it changes", (field, value) => {
+		const m = open();
+		const input = m[field];
+		m.type(input, value);
+		expect(m.message.textContent).toBe("");
+		input.fire("blur");
+		expect(m.message.textContent).not.toBe("");
+		expect(input.attributes.get("aria-invalid")).toBe("true");
+		expect(input.attributes.get("aria-describedby")).toBe(m.message.attributes.get("id"));
+		m.type(input, "1");
+		expect(m.message.textContent).toBe("");
+		expect(input.attributes.has("aria-invalid")).toBe(false);
+		expect(m.modal.closed).toBe(0);
+	});
+
+	it.each([
+		["15 min", "23:15", "15"],
+		["30 min", "23:30", "30"],
+		["45 min", "23:45", "45"],
+		["60 min", "00:00", "60"],
+		["Now", "23:40", "40"],
+	])("the %s button fills both fields without saving", (text, end, duration) => {
+		const m = open(t(23), t(23, 5));
+		expect(m.button(text).type).toBe("button");
+		m.type(m.end, "x");
+		m.end.fire("blur");
+		m.button(text).click();
+		expect([m.end.value, m.duration.value]).toEqual([end, duration]);
+		expect(m.message.textContent).toBe("");
+		expect(m.end.attributes.has("aria-invalid")).toBe(false);
+		expect(m.modal.closed).toBe(0);
+	});
+
+	it.each(["end", "duration"] as const)("Enter in the %s field saves once", async (field) => {
+		const m = open();
+		m[field].fire("keydown", { key: "Enter" });
 		m.form.fire("submit");
 		expect(await m.result).toEqual(t(23, 30));
 		expect(m.modal.closed).toBe(1);
 	});
 
-	it("needs a second, non-repeated submit to cross midnight", async () => {
-		const m = open();
-		m.input.value = "01:00";
-		m.input.fire("input");
-		m.input.fire("keydown", { key: "Enter" });
-		expect(m.alert()).toMatch("next day");
-		m.input.fire("keydown", { key: "Enter", repeat: true });
-		expect(m.modal.closed).toBe(0);
-		m.button("Save as next day").click();
-		m.form.fire("submit");
-		expect(await m.result).toEqual(t(1));
-	});
+	it.each(["end", "duration"] as const)(
+		"needs a second, non-repeated submit in the %s field to cross midnight",
+		async (field) => {
+			const m = open();
+			m.type(m.end, "01:00");
+			m[field].fire("keydown", { key: "Enter" });
+			expect(m.message.textContent).toMatch("next day");
+			m[field].fire("keydown", { key: "Enter", repeat: true });
+			expect(m.modal.closed).toBe(0);
+			expect(m[field].attributes.has("aria-invalid")).toBe(false);
+			m.end.fire("blur");
+			m.button("Save as next day").click();
+			m.form.fire("submit");
+			expect(await m.result).toEqual(t(1));
+		},
+	);
 
-	it("ignores a held Enter on the focused Save button", () => {
+	it("puts Cancel before Save and ignores a held Enter on the buttons", () => {
 		const m = open();
+		const save = m.button("Save");
+		expect(save.parent?.children.map((el) => el.textContent)).toEqual(["Cancel", "Save"]);
 		const preventDefault = vi.fn();
-		m.button("Save").fire("keydown", { key: "Enter", repeat: true, preventDefault });
+		save.fire("keydown", { key: "Enter", repeat: true, preventDefault });
 		expect(preventDefault).toHaveBeenCalled();
-	});
-
-	it("shows an error inline, and a change clears it", () => {
-		const m = open();
-		m.input.value = "23:00";
-		m.input.fire("input");
-		m.form.fire("submit");
-		expect(m.alert()).not.toBe("");
-		m.input.value = "23:10";
-		m.input.fire("input");
-		expect(m.alert()).toBe("");
-		expect(m.modal.closed).toBe(0);
 	});
 
 	it.each([
