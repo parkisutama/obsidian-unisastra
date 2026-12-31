@@ -60,5 +60,5 @@ gate, tanpa mengulang fase tes gagal. QA native belum dijalankan di platform man
 | WM-T03 | passed | `writing-modes/effects.ts` dan `sessions.ts`, `writing-mode-active.test.ts`, `writing-mode-presets.test.ts`. |
 | WM-T04 | passed | `hemingway-mode.test.ts`, `writing-focus.test.ts`. |
 | WM-T05–T06 | passed | `writing-modes/preferences.ts`, `writing-mode-preferences.test.ts`, `note-mode-writer.test.ts`. Identitas tetap berbasis path. |
-| WM-T07 | passed | `writing-mode-resolution.test.ts` dengan penyedia tiruan. Penyedia nyata menunggu JM-04. |
+| WM-T07 | passed | `writing-mode-resolution.test.ts` dengan penyedia tiruan. Penyedia nyata menunggu JM-04. Perbaikan review: pilihan manual di atas mode otomatis atau tersimpan berakhir bersama catatan itu. |
 | WM-END | blocked: QA native | `verify` keluar 0 pada akhir WM (405 tes, 20 conformance), sebelum perubahan toolbar. WM-A1, A2, A4 dan A5 native belum diuji, jadi END belum passed. |

@@ -12,6 +12,8 @@ interface Session {
 	active: Snapshot;
 	baseline: Snapshot;
 	origin: "manual" | "saved" | "auto" | "default";
+	/** A manual choice made over this note's own mode; it ends with the note. */
+	override?: boolean;
 }
 
 export class WritingModeSessions {
@@ -46,8 +48,11 @@ export class WritingModeSessions {
 		if (!this.valid(target)) return;
 		const prior = this.sessions.get(target.leaf);
 		const active = this.snapshot(mode);
-		if (mode === "none" && prior?.target === target) active.effects = prior.active.effects;
-		this.sessions.set(target.leaf, { target, active, baseline: active, origin: "manual" });
+		const same = prior?.target === target ? prior : undefined;
+		if (mode === "none" && same) active.effects = same.active.effects;
+		const override = same && (same.override || same.origin === "auto" || same.origin === "saved");
+		const baseline = override ? same.baseline : active;
+		this.sessions.set(target.leaf, { target, active, baseline, origin: "manual", override });
 		this.apply(target, active.effects);
 	}
 

@@ -88,3 +88,22 @@ it("ignores a saved mode this version does not know", () => {
 	for (const path of ["a.md", "b.md"]) expect(sessions.current(open(path))).toBe("none");
 	expect(apply).not.toHaveBeenCalled();
 });
+it("ends a manual override with the daily or saved note it was made on", async () => {
+	const { open, sessions, settings } = fixture();
+	settings.writingMode.rememberNotes = true;
+	settings.writingMode.noteModes = { "saved.md": "idea" };
+	sessions.setDetector(async (t) => (t.file.path.startsWith("daily") ? "idea" : null));
+	const draft = open("draft.md");
+	sessions.select(draft, "writing");
+	for (const path of ["daily.md", "saved.md"]) {
+		const note = open(path, draft.leaf);
+		await Promise.resolve();
+		expect(sessions.current(note)).toBe("idea");
+		sessions.select(note, "editing");
+		sessions.select(note, "normal");
+		expect(sessions.current(note)).toBe("normal");
+		const next = open("other.md", draft.leaf);
+		await Promise.resolve();
+		expect(sessions.current(next)).toBe("writing");
+	}
+});
