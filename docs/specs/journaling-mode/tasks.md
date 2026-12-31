@@ -124,3 +124,8 @@ Ini bukan acceptance maintainer.
 
 1 Januari 2027 · Journaling di desktop dinyatakan cukup baik. Popup durasi perlu format 24 jam
 dan tata letak yang lebih lapang. Perbaikan dikerjakan Claude Sonnet dengan ID JM-T11.
+
+- Kolom jam memakai teks 24 jam. Jam selesai dan durasi saling mengikuti, dengan pilihan cepat.
+- Native di `univault`: `935` menjadi `09:35`, 90 menit menjadi `10:20`, `2500` ditolak, dan akhir
+  lebih awal ditandai next day. Checkbox dan block ID utuh, satu undo memulihkan teks.
+- Belum diuji: keyboard angka di HP, popout, tema gelap, dan Escape nyata.
