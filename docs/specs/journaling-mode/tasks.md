@@ -45,7 +45,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T06 | pending | — |
 | JM-T07 | pending | — |
 | JM-T08 | pending | — |
-| JM-T09 | pending | — |
+| JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
 | JM-T10 | pending | — |
 | JM-T11 | pending | — |
 | JM-T12 | pending | — |
