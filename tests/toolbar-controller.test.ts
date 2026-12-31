@@ -687,6 +687,19 @@ describe("reordering on a surface", () => {
 		expect(f.settings.toolbar.actionsByMode.none).toEqual(manual);
 	});
 
+	it("a finished drag does not swallow the next click on the picker or pin", () => {
+		const f = fixture();
+		const a = f.editor();
+		a.activate();
+		f.flush();
+		a.dock().labelled("Bold")?.fire("mousedown", { button: 0 });
+		a.doc.run("timers");
+		a.doc.body.fire("mouseup", { clientX: 5, clientY: 5 });
+		a.picker().fire("mousedown", { button: 0 });
+		a.picker().click();
+		expect(f.menuRows()).not.toHaveLength(0);
+	});
+
 	it("perubahan mode membatalkan reorder", () => {
 		const f = fixture();
 		const before = structuredClone(f.settings.toolbar.actionsByMode);

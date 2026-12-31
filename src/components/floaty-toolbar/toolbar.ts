@@ -131,7 +131,11 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 	root.setAttribute("aria-label", docked ? "Writing dock" : "Formatting toolbar");
 	root.hidden = !docked;
 	// Keep the editor's focus and selection while the pointer uses a control.
-	root.addEventListener("mousedown", (event) => event.preventDefault());
+	root.addEventListener("mousedown", (event) => {
+		event.preventDefault();
+		// A new press starts a new click; only the click that ends a drag is swallowed.
+		reorder.consumeSuppressClick();
+	});
 
 	let model: SurfaceModel | null = null;
 	let pointerInside = false;

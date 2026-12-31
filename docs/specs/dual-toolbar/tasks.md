@@ -80,7 +80,7 @@ ditambah sampai seluruhnya tertangkap.
 | TB-T02 | passed | `toolbar-controller.test.ts`: menu terbuka dan clipboard tertunda menghasilkan nol edit setelah pergantian file, leaf, dokumen, rentang, izin atau platform. Dua edit menjadi dua langkah undo. |
 | TB-T03 | passed | Empat kombinasi permukaan, dua leaf satu document, gaya × visibilitas, penempatan menghindari dock. Tata letak panel, unibody dan peek dirender di Chromium headless dengan HTML tiruan. |
 | TB-T04 | passed | Pemilih tetap ada saat mengetik, tanpa seleksi dan saat Hemingway. Escape memulihkan fokus. Penyedia aksi opsional tiruan. Perbaikan review: aksi menu yang ditolak mengembalikan fokus ke pemicu. |
-| TB-T05 | passed | Daftar per mode terisolasi, daftar kosong bertahan, perubahan mode membatalkan reorder. Halaman Settings belum punya uji DOM. |
+| TB-T05 | passed | Daftar per mode terisolasi, daftar kosong bertahan, perubahan mode membatalkan reorder. Halaman Settings belum punya uji DOM. Perbaikan review: klik pertama setelah drag tidak lagi tertelan pada pemilih mode dan pin. |
 | TB-T06 | passed | Penutupan popout, detach, pergantian file, unload, editor yang pindah window, frame bersama dan interval. |
 | TB-T07 | blocked: QA native | `commands.test.ts`: tepat 21 ID, checking tanpa edit, guard target dan platform. |
 | TB-T08 | passed | Baseline, current state, status dan panduan workspace diperbarui. `CHANGELOG.md` dibuat Release Please dari judul PR, jadi tidak diedit. |
