@@ -9,7 +9,7 @@ vi.mock("obsidian", () => ({
 
 import type { ToolbarItemId } from "@/capabilities/features/toolbar/settings";
 import { LONG_PRESS_MS, LongPressReorder, reorderIds } from "@/components/floaty-toolbar/reorder";
-import { moveToolbarItem } from "@/components/toolbar-button-order";
+import { addableActions, moveToolbarItem } from "@/components/toolbar-button-order";
 
 describe("reorderIds", () => {
 	it("moves the dragged ID to sit immediately before the drop target", () => {
@@ -177,6 +177,27 @@ describe("LongPressReorder", () => {
 		expect(onDragEnd).not.toHaveBeenCalled();
 	});
 
+	it("swallows the click after a cancelled drag, but never a later unrelated click", () => {
+		const timers = fakeTimers();
+		const reorder = new LongPressReorder(() => ["a", "b"], {
+			onDragStart: vi.fn(),
+			onDragEnd: vi.fn(),
+			onReorder: vi.fn(),
+			setTimeout: timers.setTimeout,
+			clearTimeout: timers.clearTimeout,
+		});
+		reorder.pressStart("a");
+		timers.fireAll();
+		reorder.cancel();
+		expect(reorder.consumeSuppressClick()).toBe(true);
+		reorder.pressStart("a");
+		timers.fireAll();
+		reorder.drop(null);
+		reorder.pressStart("b");
+		reorder.cancelPending();
+		expect(reorder.consumeSuppressClick()).toBe(false);
+	});
+
 	it("ignores a second pressStart while a gesture is already in flight", () => {
 		const timers = fakeTimers();
 		const onDragStart = vi.fn();
@@ -215,5 +236,19 @@ describe("moveToolbarItem", () => {
 		moveToolbarItem(list, 0, -1);
 		moveToolbarItem(list, list.length - 1, 1);
 		expect(list).toEqual(before);
+	});
+});
+
+describe("addableActions", () => {
+	it("offers removed formatting items, and optional ones only with a provider", () => {
+		expect(addableActions(["italic", "bold"], {})).toEqual([
+			"strikethrough",
+			"code",
+			"highlight",
+			"link",
+			"heading",
+			"callout",
+		]);
+		expect(addableActions([], { "new-journal-entry": {} })).toContain("new-journal-entry");
 	});
 });

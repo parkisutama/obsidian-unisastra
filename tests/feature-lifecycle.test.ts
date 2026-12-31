@@ -58,17 +58,16 @@ it("removes Hemingway listener from the original document", () => {
 	const next = { addEventListener: vi.fn(), removeEventListener: vi.fn() };
 	const host = { activeDocument: original };
 	vi.stubGlobal("window", host);
+	const target = { cm: { contentDOM: original } };
 	const feature = new HemingwayMode({
 		settings: structuredClone(DEFAULT_SETTINGS),
+		writingModeContext: { targets: () => [target] },
 	} as never);
-	const lifecycle = feature as unknown as {
-		registerKeyboardHandler: () => void;
-		unregisterKeyboardHandler: () => void;
-	};
-	lifecycle.registerKeyboardHandler();
-	lifecycle.registerKeyboardHandler();
+	feature.updateStatusBarText();
+	feature.updateStatusBarText();
 	host.activeDocument = next;
-	lifecycle.unregisterKeyboardHandler();
+	feature.dispose();
+	feature.dispose();
 	expect(original.addEventListener).toHaveBeenCalledTimes(1);
 	expect(original.removeEventListener).toHaveBeenCalledTimes(1);
 	expect(next.removeEventListener).not.toHaveBeenCalled();

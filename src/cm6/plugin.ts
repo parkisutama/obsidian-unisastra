@@ -6,6 +6,7 @@
 import { RangeSet, Transaction } from "@codemirror/state";
 import { type Decoration, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { ItemView, Platform } from "obsidian";
+import { effectiveSettings, localModeChange } from "@/capabilities/features/writing-modes/effects";
 import { dispatchOutlinerUnfocus, isOutlinerFocused } from "@/cm6/outliner/utils";
 import type { PerWindowProps } from "@/cm6/per-window-props";
 import type { TypewriterPositionData } from "@/cm6/typewriter-offset-calculator";
@@ -38,6 +39,7 @@ class UnisastraCM6Plugin {
 	private embedObserver: MutationObserver | null = null;
 	private readonly frames = new Set<number>();
 	private disposed = false;
+	private readonly detachWritingModeContext: () => void;
 
 	private get ownerWindow() {
 		return this.view.dom.ownerDocument.defaultView ?? window;
@@ -77,10 +79,12 @@ class UnisastraCM6Plugin {
 		this.onScrollEventKey = Platform.isMobile ? "touchmove" : "wheel";
 
 		this.onLoad();
+		this.detachWritingModeContext = tm.writingModeContext.attach(view);
 	}
 
 	destroy() {
 		this.disposed = true;
+		this.detachWritingModeContext();
 		this.embedObserver?.disconnect();
 		this.embedObserver = null;
 		for (const frame of this.frames) {
@@ -155,6 +159,7 @@ class UnisastraCM6Plugin {
 	}
 
 	update(update: ViewUpdate) {
+		this.tm.writingModeContext.update(this.view);
 		const { isReconfigured, isUserEvent, allowedUserEvents } = this.inspectTransactions(update);
 
 		if (this.isTableCell()) {
@@ -162,7 +167,7 @@ class UnisastraCM6Plugin {
 		}
 
 		if (isReconfigured) {
-			this.onReconfigured();
+			this.onReconfigured(update.transactions.every((tr) => tr.annotation(localModeChange)));
 		}
 
 		if (this.isDisabled()) {
@@ -184,6 +189,7 @@ class UnisastraCM6Plugin {
 	}
 
 	private isMarkdownFile() {
+		if (this.tm.writingModeContext.capture(this.view)) return true;
 		const view = this.tm.plugin.app.workspace.getActiveViewOfType(ItemView);
 		if (!view) {
 			// We currently do not have an active view. After a new view gets active, the per window props must be reloaded.
@@ -194,7 +200,9 @@ class UnisastraCM6Plugin {
 	}
 
 	private isDisabledInFrontmatter() {
-		const file = this.tm.plugin.app.workspace.getActiveFile();
+		const file =
+			this.tm.writingModeContext.capture(this.view)?.file ??
+			this.tm.plugin.app.workspace.getActiveFile();
 		if (!file) {
 			// We currently do not have an active file. After a new file gets active, the per window props must be reloaded.
 			this.isPerWindowPropsReloadRequired = true;
@@ -236,8 +244,12 @@ class UnisastraCM6Plugin {
 		}
 	}
 
-	private onReconfigured(): void {
-		this.isPerWindowPropsReloadRequired = true;
+	private onReconfigured(localChange = false): void {
+		const local = effectiveSettings(this.tm, this.view);
+		if (!local.typewriter.isTypewriterScrollEnabled) this.resetPadding(this.view);
+		if (!local.currentLine.isHighlightCurrentLineEnabled && !local.currentLine.isFadeLinesEnabled)
+			this.destroyCurrentLine();
+		this.isPerWindowPropsReloadRequired = !localChange;
 
 		if (this.isDisabled()) {
 			this.destroyCurrentLine();
@@ -398,6 +410,7 @@ class UnisastraCM6Plugin {
 		key: string,
 		write: (measure: TypewriterPositionData, view: EditorView) => void,
 	) {
+		const target = this.tm.writingModeContext.capture(this.view);
 		this.view.requestMeasure({
 			key,
 			read: (view: EditorView) =>
@@ -409,6 +422,7 @@ class UnisastraCM6Plugin {
 					return;
 				}
 				this.scheduleFrame(() => {
+					if (target && !this.tm.writingModeContext.validate(target)) return;
 					write(measure, view);
 				});
 			},
@@ -469,7 +483,7 @@ class UnisastraCM6Plugin {
 
 			const { activeLineOffset, lineHeight, lineOffset } = measure;
 			if (
-				this.tm.settings.currentLine.isHighlightCurrentLineEnabled ||
+				effectiveSettings(this.tm, this.view).currentLine.isHighlightCurrentLineEnabled ||
 				this.tm.settings.currentLine.isFadeLinesEnabled
 			) {
 				this.moveCurrentLine(view, activeLineOffset, lineOffset, lineHeight);
@@ -493,6 +507,7 @@ class UnisastraCM6Plugin {
 	}
 
 	private moveByCommand() {
+		if (this.tm.writingModeContext.captureActive()?.cm !== this.view) return;
 		const editorDom = getEditorDom(this.view);
 		if (editorDom) {
 			editorDom.classList.remove("unisastra-select");
@@ -527,8 +542,9 @@ class UnisastraCM6Plugin {
 	}
 
 	private applyDecorations() {
+		this.decorations = RangeSet.empty;
 		if (
-			!this.tm.settings.dimming.isDimUnfocusedEnabled ||
+			!effectiveSettings(this.tm, this.view).dimming.isDimUnfocusedEnabled ||
 			this.tm.settings.dimming.dimUnfocusedMode !== "sentences"
 		) {
 			return;
@@ -557,7 +573,7 @@ class UnisastraCM6Plugin {
 				return;
 			}
 
-			if (this.tm.settings.typewriter.isTypewriterScrollEnabled) {
+			if (effectiveSettings(this.tm, this.view).typewriter.isTypewriterScrollEnabled) {
 				this.setPadding(view, measure.typewriterOffset);
 			}
 
@@ -625,11 +641,12 @@ class UnisastraCM6Plugin {
 		view: EditorView,
 		{ scrollOffset, lineOffset, lineHeight }: TypewriterPositionData,
 	) {
-		const isTypewriterScrollEnabled = this.tm.settings.typewriter.isTypewriterScrollEnabled;
+		const isTypewriterScrollEnabled = effectiveSettings(this.tm, this.view).typewriter
+			.isTypewriterScrollEnabled;
 		const isKeepLinesAboveAndBelowEnabled =
 			this.tm.settings.keepLinesAboveAndBelow.isKeepLinesAboveAndBelowEnabled;
-		const isHighlightCurrentLineEnabled =
-			this.tm.settings.currentLine.isHighlightCurrentLineEnabled;
+		const isHighlightCurrentLineEnabled = effectiveSettings(this.tm, this.view).currentLine
+			.isHighlightCurrentLineEnabled;
 		const isFadeLinesEnabled = this.tm.settings.currentLine.isFadeLinesEnabled;
 
 		if (isTypewriterScrollEnabled || isKeepLinesAboveAndBelowEnabled) {

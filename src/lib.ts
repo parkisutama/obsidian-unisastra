@@ -31,24 +31,38 @@ import { createGFMAnchorLivePreviewExtension, registerGFMAnchorCompatibility } f
 import type { AbstractCommand } from "./capabilities/base/abstract-command";
 import type { Feature } from "./capabilities/base/feature";
 import { getCommands } from "./capabilities/commands";
+import type { WritingFocusCommand } from "./capabilities/commands/writing-focus";
 import { getFeatures } from "./capabilities/features";
 import { CalloutStyles } from "./capabilities/features/callouts/styles";
 import { FoldPersistenceCoordinator } from "./capabilities/features/fold-persist/coordinator";
 import type SidebarEqualResize from "./capabilities/features/general/sidebar-equal-resize";
+import type HemingwayMode from "./capabilities/features/hemingway-mode/hemingway-mode";
 import type RestoreCursorPosition from "./capabilities/features/restore-cursor-position/restore-cursor-position";
 import { ToolbarController } from "./capabilities/features/toolbar/controller";
+import { syncToolbarCompatibility } from "./capabilities/features/toolbar/settings";
+import { WritingModeContext } from "./capabilities/features/writing-modes/context";
+import {
+	dispatchMode,
+	effectiveSettings,
+	writingModeEffects,
+} from "./capabilities/features/writing-modes/effects";
+import { NoteModePreferences } from "./capabilities/features/writing-modes/preferences";
+import { WritingModeSessions } from "./capabilities/features/writing-modes/sessions";
 import {
 	applyStartupMigrations,
 	DEFAULT_SETTINGS,
 	type UnisastraSettings,
 } from "./capabilities/settings";
-import { SettingsWriter } from "./settings-writer";
+import { PluginSettingsWriter } from "./settings-writer";
 
 export default class UnisastraCore {
 	readonly plugin: Plugin;
 	private readonly loadData: () => Promise<UnisastraSettings>;
-	private readonly settingsWriter: SettingsWriter<UnisastraSettings>;
+	private readonly settingsWriter: PluginSettingsWriter;
 	readonly foldPersistence: FoldPersistenceCoordinator;
+	readonly writingModes: WritingModeSessions;
+	readonly notePreferences = new NoteModePreferences(this);
+	readonly writingModeContext: WritingModeContext;
 
 	settings: UnisastraSettings = DEFAULT_SETTINGS;
 
@@ -75,19 +89,33 @@ export default class UnisastraCore {
 	) {
 		this.plugin = plugin;
 		this.loadData = loadData;
-		this.settingsWriter = new SettingsWriter(saveData);
+		this.settingsWriter = new PluginSettingsWriter(saveData);
 		this.foldPersistence = new FoldPersistenceCoordinator({
 			enabled: () => foldPlatformEnabled(this) && this.settings.foldPersist.isFoldPersistEnabled,
 			state: () => this.settings.foldPersist.foldState,
 			persist: (allowed) => this.settingsWriter.save(this.settings, allowed),
 		});
 		this.toolbar = new ToolbarController(this);
+		this.writingModeContext = new WritingModeContext(plugin.app.workspace);
+		this.writingModes = new WritingModeSessions(
+			() => this.settings,
+			(t) => this.writingModeContext.validate(t),
+			(target, effects) => {
+				dispatchMode(this, target, effects);
+				this.refreshModeControls();
+			},
+		);
+		this.writingModeContext.observe(() => {
+			this.writingModes.reconcile(this.writingModeContext.targets());
+			this.refreshModeControls();
+		});
 
 		// Features must be loaded first!
 		this.features = getFeatures(this);
 		this.commands = getCommands(this);
 
 		this.editorExtensions = [
+			writingModeEffects,
 			createBlockIdHiderPlugin(this),
 			createFoldPersistExtension(this),
 			createToolbarSelectionExtension(this.toolbar),
@@ -103,6 +131,17 @@ export default class UnisastraCore {
 		];
 	}
 
+	private refreshModeControls() {
+		const feature = this.features.hemingwayMode[
+			"hemingwayMode.isHemingwayModeEnabled"
+		] as HemingwayMode;
+		feature.updateStatusBarText();
+		this.toolbar.refresh();
+	}
+	saveNoteModes(next: UnisastraSettings["writingMode"]["noteModes"]) {
+		return this.settingsWriter.saveNoteModes(this.settings, next);
+	}
+
 	async load() {
 		await this.loadSettings();
 		await this.saveSettings(); // if default settings were loaded
@@ -110,14 +149,19 @@ export default class UnisastraCore {
 		this.registerOutlineView();
 		registerGFMAnchorCompatibility(this.plugin, () => this.isGFMAnchorCompatibilityEnabled());
 		this.loadPerWindowProps();
+		this.writingModeContext.load();
 		this.loadEditorExtension();
 		this.plugin.registerEvent(
-			this.plugin.app.vault.on("rename", (file, oldPath) =>
-				this.foldPersistence.rename(oldPath, file.path),
-			),
+			this.plugin.app.vault.on("rename", (file, oldPath) => {
+				this.foldPersistence.rename(oldPath, file.path);
+				this.notePreferences.rename(oldPath, file.path).catch(reportPreferenceFailure);
+			}),
 		);
 		this.plugin.registerEvent(
-			this.plugin.app.vault.on("delete", (file) => this.foldPersistence.delete(file.path)),
+			this.plugin.app.vault.on("delete", (file) => {
+				this.foldPersistence.delete(file.path);
+				this.notePreferences.delete(file.path).catch(reportPreferenceFailure);
+			}),
 		);
 		this.toolbar.setSurfaceFactory(createFloatyToolbarSurface);
 		this.toolbar.load();
@@ -234,10 +278,16 @@ export default class UnisastraCore {
 	}
 
 	unload() {
+		// First, so an open toolbar menu cannot act on an editor that is being torn down.
+		this.toolbar.destroy();
+		(this.commands["writing-focus"] as WritingFocusCommand).dispose();
+		(
+			this.features.hemingwayMode["hemingwayMode.isHemingwayModeEnabled"] as HemingwayMode
+		).dispose();
+		this.writingModeContext.destroy();
 		this.foldPersistence.destroy();
 		this.getSidebarResizeFeature().dispose();
 		this.calloutStyles.destroy();
-		this.toolbar.destroy();
 		for (const category of Object.values(this.features)) {
 			for (const feature of Object.values(category)) {
 				feature.disable();
@@ -257,6 +307,7 @@ export default class UnisastraCore {
 	}
 
 	async saveSettings() {
+		syncToolbarCompatibility(this.settings.toolbar);
 		this.foldPersistence.refresh();
 		this.getSidebarResizeFeature().refresh();
 		await this.settingsWriter.save(this.settings);
@@ -276,13 +327,13 @@ export default class UnisastraCore {
 	}
 
 	reconfigureOutliner() {
-		const effects = getOutlinerReconfigureEffects(this.settings.outliner, (view, pos) =>
-			this.outlinerFocusAtPosition(view, pos),
-		);
-
 		for (const leaf of this.plugin.app.workspace.getLeavesOfType("markdown")) {
 			const editor = (leaf.view as unknown as { editor?: { cm?: EditorView } }).editor;
 			if (editor?.cm instanceof EditorView) {
+				const effects = getOutlinerReconfigureEffects(
+					effectiveSettings(this, editor.cm).outliner,
+					(view, pos) => this.outlinerFocusAtPosition(view, pos),
+				);
 				editor.cm.dispatch({ effects });
 			}
 		}
@@ -368,4 +419,9 @@ export default class UnisastraCore {
 		const outlineView = await this.ensureOutlineView();
 		return outlineView?.cycleFilterMode() ?? null;
 	}
+}
+
+function reportPreferenceFailure(error: unknown) {
+	console.error("Unable to update saved writing modes", error);
+	new Notice("Could not update saved writing modes. Check your note preferences.");
 }

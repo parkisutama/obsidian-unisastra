@@ -17,9 +17,7 @@
 // Differences from upstream, deliberate:
 // - Drops "Super Focus Mode" (hide-all-but-active-pane) entirely; only the
 //   single collapse-splits focus mode is kept.
-// - Renamed properties to match this codebase's style (maximisedClass ->
-//   maximizedClass, etc.) and replaced direct `document` access with
-//   `window.activeDocument` for popout-window correctness.
+// - Scopes DOM and fullscreen operations to the window that owns the view.
 // - Adds optional native Electron fullscreen (startFullscreen/
 //   exitFullscreen), which upstream does not have.
 // - Uses `this.tm.plugin.app.workspace` (this codebase's DI pattern)
@@ -28,190 +26,110 @@
 import { ItemView, Platform } from "obsidian";
 import type UnisastraCore from "@/lib";
 
+const maximizedClass = "unisastra-maximized";
+const focusModeClass = "unisastra-focus-mode";
+const hiddenWorkspaceSplitClass = "unisastra-writing-focus-hidden-split";
+
 export class WritingFocus {
-	private readonly tm: UnisastraCore;
+	private restoreOwner: ((exitFullscreen: boolean) => void) | null = null;
 
-	constructor(tm: UnisastraCore) {
-		this.tm = tm;
-	}
+	constructor(private readonly tm: UnisastraCore) {}
 
-	private focusModeActive = false;
-
-	private readonly maximizedClass = "unisastra-maximized";
-	private readonly focusModeClass = "unisastra-focus-mode";
-	private readonly hiddenWorkspaceSplitClass = "unisastra-writing-focus-hidden-split";
-
-	private leftSplitCollapsed = false;
-	private rightSplitCollapsed = false;
-
-	private prevWasFullscreen = false;
-
-	private getActiveDocument(): Document {
-		return window.activeDocument;
-	}
-
-	private startFullscreen() {
-		// Native electron fullscreen is not supported on mobile
-		if (Platform.isMobile) {
+	enableFocusMode(): void {
+		if (this.restoreOwner) {
 			return;
 		}
 
-		const currentWindow = window.electron.remote.getCurrentWindow();
-		this.prevWasFullscreen = currentWindow.isFullScreen();
-		currentWindow.setFullScreen(true);
+		const workspace = this.tm.plugin.app.workspace;
+		const view = workspace.getActiveViewOfType(ItemView);
+		const viewType = view?.getViewType();
+		if (!view || !viewType || viewType === "empty") {
+			return;
+		}
 
-		const onLeaveFullScreen = () => {
-			this.onExitFullscreenWritingFocus();
-			currentWindow.off("leave-full-screen", onLeaveFullScreen);
+		const { containerEl, leaf } = view;
+		const ownerDocument = containerEl.ownerDocument;
+		const ownerWindow = ownerDocument.defaultView;
+		if (!ownerWindow) {
+			return;
+		}
+
+		const inMainWindow = workspace.containerEl.ownerDocument === ownerDocument;
+		const workspaceRoot = inMainWindow ? workspace.containerEl : containerEl.closest(".workspace");
+		const splitsToRestore = inMainWindow
+			? [workspace.leftSplit, workspace.rightSplit].filter((split) => !split.collapsed)
+			: [];
+		const hiddenSplits = Array.from(ownerDocument.querySelectorAll(".workspace-split")).filter(
+			(split) => !split.contains(containerEl),
+		);
+		const fullscreen =
+			!Platform.isMobile && this.tm.settings.writingFocus.isWritingFocusFullscreen
+				? ownerWindow.electron?.remote.getCurrentWindow()
+				: undefined;
+		const wasFullscreen = fullscreen?.isFullScreen();
+		const onLeaveFullscreen = () => this.restore(false);
+
+		const layoutEvent = workspace.on("layout-change", () => {
+			if (
+				leaf.view !== view ||
+				containerEl.ownerDocument !== ownerDocument ||
+				!workspace.getLeavesOfType(viewType).includes(leaf)
+			) {
+				this.disableFocusMode();
+			}
+		});
+		const closeEvent = workspace.on("window-close", (_host, window) => {
+			if (window === ownerWindow) {
+				this.restore(false);
+			}
+		});
+
+		this.restoreOwner = (exitFullscreen) => {
+			workspace.offref(layoutEvent);
+			workspace.offref(closeEvent);
+			ownerDocument.body.classList.remove(focusModeClass);
+			workspaceRoot?.classList.remove(maximizedClass);
+			for (const split of hiddenSplits) {
+				split.classList.remove(hiddenWorkspaceSplitClass);
+			}
+			for (const split of splitsToRestore) {
+				split.expand();
+			}
+			fullscreen?.off("leave-full-screen", onLeaveFullscreen);
+			if (exitFullscreen && !wasFullscreen && !ownerWindow.closed) {
+				fullscreen?.setFullScreen(false);
+			}
 		};
 
-		currentWindow.on("leave-full-screen", onLeaveFullScreen);
-	}
-
-	private exitFullscreen() {
-		// Native electron fullscreen is not supported on mobile
-		if (Platform.isMobile) {
-			return;
+		ownerDocument.body.classList.add(focusModeClass);
+		workspaceRoot?.classList.add(maximizedClass);
+		for (const split of hiddenSplits) {
+			split.classList.add(hiddenWorkspaceSplitClass);
 		}
-
-		// Do not exit fullscreen if writing focus was started in fullscreen
-		if (this.prevWasFullscreen) {
-			return;
+		for (const split of splitsToRestore) {
+			split.collapse();
 		}
-
-		const currentWindow = window.electron.remote.getCurrentWindow();
-		currentWindow.setFullScreen(false);
-	}
-
-	private onExitFullscreenWritingFocus() {
-		if (this.focusModeActive) {
-			this.disableFocusModeForView();
+		fullscreen?.on("leave-full-screen", onLeaveFullscreen);
+		if (!wasFullscreen) {
+			fullscreen?.setFullScreen(true);
 		}
 	}
 
-	private storeSplitsValues() {
-		this.leftSplitCollapsed = this.tm.plugin.app.workspace.leftSplit.collapsed;
-		this.rightSplitCollapsed = this.tm.plugin.app.workspace.rightSplit.collapsed;
+	disableFocusMode(): void {
+		this.restore(true);
 	}
 
-	private collapseSplits() {
-		this.tm.plugin.app.workspace.leftSplit.collapse();
-		this.tm.plugin.app.workspace.rightSplit.collapse();
+	toggleFocusMode(): void {
+		this.restoreOwner ? this.disableFocusMode() : this.enableFocusMode();
 	}
 
-	private restoreSplits() {
-		if (!this.leftSplitCollapsed) {
-			this.tm.plugin.app.workspace.leftSplit.expand();
-		}
-		if (!this.rightSplitCollapsed) {
-			this.tm.plugin.app.workspace.rightSplit.expand();
-		}
+	dispose(): void {
+		this.disableFocusMode();
 	}
 
-	private removeExtraneousClasses() {
-		const activeDocument = this.getActiveDocument();
-
-		if (this.tm.plugin.app.workspace.containerEl.hasClass(this.maximizedClass)) {
-			this.tm.plugin.app.workspace.containerEl.removeClass(this.maximizedClass);
-		}
-		if (activeDocument.body.classList.contains(this.focusModeClass)) {
-			activeDocument.body.classList.remove(this.focusModeClass);
-		}
-		this.resetWorkspaceSplitVisibility();
-	}
-
-	private updateWorkspaceSplitVisibility() {
-		const activeDocument = this.getActiveDocument();
-
-		Array.from(activeDocument.querySelectorAll(`.${this.focusModeClass} .workspace-split`)).forEach(
-			(node) => {
-				const workspaceSplit = node as HTMLElement;
-				const hasActiveKids = workspaceSplit.querySelector(".mod-active");
-				workspaceSplit.classList.toggle(this.hiddenWorkspaceSplitClass, !hasActiveKids);
-			},
-		);
-	}
-
-	private resetWorkspaceSplitVisibility() {
-		const activeDocument = this.getActiveDocument();
-
-		Array.from(activeDocument.querySelectorAll(".workspace-split")).forEach((node) => {
-			node.classList.remove(this.hiddenWorkspaceSplitClass);
-		});
-	}
-
-	private enableFocusModeForView() {
-		// Must be idempotent: two presets in a row can both have writingFocus
-		// enabled (e.g. Idea -> Writing), which calls this twice with no
-		// disable in between. Re-running used to flip the maximized/focus body
-		// classes back off (toggleClass negates current state) and re-run
-		// startFullscreen(), which re-captures prevWasFullscreen as `true`
-		// (since we're already fullscreen) and permanently disables
-		// exitFullscreen()'s ability to ever leave native fullscreen again.
-		if (this.focusModeActive) {
-			return;
-		}
-
-		this.focusModeActive = true;
-		const activeDocument = this.getActiveDocument();
-
-		this.storeSplitsValues();
-		this.collapseSplits();
-
-		this.tm.plugin.app.workspace.containerEl.toggleClass(this.maximizedClass, true);
-
-		activeDocument.body.classList.add(this.focusModeClass);
-
-		this.updateWorkspaceSplitVisibility();
-
-		if (this.tm.settings.writingFocus.isWritingFocusFullscreen) {
-			this.startFullscreen();
-		}
-	}
-
-	private disableFocusModeForView() {
-		const activeDocument = this.getActiveDocument();
-
-		this.removeExtraneousClasses();
-
-		if (activeDocument.body.classList.contains(this.focusModeClass)) {
-			activeDocument.body.classList.remove(this.focusModeClass);
-		}
-
-		this.restoreSplits();
-		this.resetWorkspaceSplitVisibility();
-
-		if (this.tm.settings.writingFocus.isWritingFocusFullscreen) {
-			this.exitFullscreen();
-		}
-
-		this.focusModeActive = false;
-	}
-
-	enableFocusMode() {
-		const view = this.tm.plugin.app.workspace.getActiveViewOfType(ItemView);
-		if (!view || view?.getViewType() === "empty") {
-			return;
-		}
-		this.enableFocusModeForView();
-	}
-
-	disableFocusMode() {
-		// Unlike enableFocusModeForView, disableFocusModeForView does not read
-		// from the active view — it only restores previously-stored global
-		// state (splits, fullscreen, body classes). Gating this on an active
-		// ItemView (as enable does) meant that if no matching view was active
-		// when exiting (e.g. focus moved to a non-editor pane while in native
-		// fullscreen), this returned early and left the user stuck in
-		// fullscreen with no window controls and no way to retry, since
-		// focusModeActive never got reset either.
-		if (!this.focusModeActive) {
-			return;
-		}
-		this.disableFocusModeForView();
-	}
-
-	toggleFocusMode() {
-		this.focusModeActive ? this.disableFocusMode() : this.enableFocusMode();
+	private restore(exitFullscreen: boolean): void {
+		const restoreOwner = this.restoreOwner;
+		this.restoreOwner = null;
+		restoreOwner?.(exitFullscreen);
 	}
 }

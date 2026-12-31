@@ -156,7 +156,9 @@ export interface WritingModePreset {
 
 export interface WritingModeSettings {
 	activeMode: WritingMode;
+	noteModes: Record<string, WritingMode>;
 	presets: Record<Exclude<WritingMode, "none">, WritingModePreset>;
+	rememberNotes: boolean;
 }
 
 export interface UnisastraSettings {
@@ -320,6 +322,8 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 	},
 	writingMode: {
 		activeMode: "none",
+		noteModes: {},
+		rememberNotes: false,
 		presets: {
 			idea: {
 				outliner: true,
@@ -577,12 +581,37 @@ function migrateSettings(legacy: Partial<LegacyUnisastraSettings>): UnisastraSet
 	};
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+function normalizeNoteModes(value: unknown): Record<string, WritingMode> {
+	if (!isPlainObject(value)) {
+		return {};
+	}
+	return Object.fromEntries(
+		Object.entries(value).filter((entry): entry is [string, WritingMode] => {
+			const [path, mode] = entry;
+			return (
+				!Object.hasOwn(Object.prototype, path) &&
+				!path.includes("\\") &&
+				!path.includes("\0") &&
+				!/^[a-z]:\//i.test(path) &&
+				path.split("/").every((part) => part.trim() && part !== "." && part !== "..") &&
+				(mode === "none" ||
+					(typeof mode === "string" && Object.hasOwn(DEFAULT_SETTINGS.writingMode.presets, mode)))
+			);
+		}),
+	);
+}
+
 function mergeWritingModeSettings(
 	settings: Partial<WritingModeSettings> | undefined,
 ): WritingModeSettings {
 	return {
 		...DEFAULT_SETTINGS.writingMode,
 		...settings,
+		noteModes: normalizeNoteModes(settings?.noteModes),
+		rememberNotes: settings?.rememberNotes === true,
 		presets: {
 			idea: {
 				...DEFAULT_SETTINGS.writingMode.presets.idea,
@@ -603,9 +632,6 @@ function mergeWritingModeSettings(
 		},
 	};
 }
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
 
 // The legacy cursor file is read from disk, so its shape is not guaranteed. Keep only what the
 // cursor feature can use: a map from file path to a position object. Anything else is dropped
@@ -681,7 +707,11 @@ export async function applyStartupMigrations(
 
 	// Clone: groups missing from data.json must not alias DEFAULT_SETTINGS, which later writes mutate.
 	const merged: UnisastraSettings = structuredClone(DEFAULT_SETTINGS);
+	merged.toolbar = normalizeToolbarSettings(settings.toolbar);
 	for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof UnisastraSettings>) {
+		if (key === "toolbar") {
+			continue;
+		}
 		if (settings[key] !== undefined) {
 			if (key === "writingMode") {
 				merged.writingMode = mergeWritingModeSettings(settings.writingMode);
@@ -692,7 +722,6 @@ export async function applyStartupMigrations(
 			merged[key] = { ...merged[key], ...settings[key] };
 		}
 	}
-	merged.toolbar = normalizeToolbarSettings(settings.toolbar);
 	merged.callouts = normalizeCalloutSettings(settings.callouts);
 	merged.foldPersist.foldState = normalizeFoldState(merged.foldPersist.foldState);
 	return merged;

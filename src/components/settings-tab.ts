@@ -108,7 +108,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		const general = this.registerGroup(generalPanel, "general", "compatibility");
 		const rows = new Map<string, HTMLButtonElement>();
 		const toolbarDescription =
-			"Formatting actions, floating toolbar, dock, timers, and button order. Desktop only.";
+			"Selection toolbar, dock, actions for each writing mode, and timers. Desktop only.";
 		rows.set("toolbar", this.row(general.listEl, "toolbar", "Toolbar", toolbarDescription));
 		rows.set(
 			"callouts",
@@ -174,7 +174,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		if (id === "toolbar") {
 			container.createDiv({
 				cls: "unisastra-settings-detail-description",
-				text: "Configure formatting actions, the floating toolbar and dock, elapsed timers, and button order. Desktop only.",
+				text: "Configure the selection toolbar, the dock and its actions for each writing mode, and elapsed timers. Desktop only. On mobile, add the commands to the Obsidian toolbar instead.",
 			});
 		}
 		const body = container.createDiv({ cls: "unisastra-settings-detail" });
@@ -190,7 +190,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 				renderCalloutManager(body, this.tm, draw, this.previewComponent);
 			} else if (id === "toolbar") {
 				this.registerGroup(body, "toolbar");
-				renderToolbarButtonOrder(body, this.tm, draw);
+				renderToolbarButtonOrder(body, this.tm);
 			} else if (mode && ["normal", "idea", "writing", "editing"].includes(mode)) {
 				const feature = this.tm.features.writingModes[
 					"writingMode.presets"

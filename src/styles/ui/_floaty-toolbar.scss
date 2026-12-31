@@ -18,25 +18,78 @@
 		display: none;
 	}
 
+	// Panel style: floats over the bottom of its own editor pane.
 	&.unisastra-floaty-toolbar-dock {
-		top: auto;
+		position: absolute;
+		z-index: var(--layer-cover);
+		bottom: calc(var(--unisastra-dock-inset, 0px) + 8px);
 		left: 50%;
-		max-width: min(480px, calc(100vw - #{2 * 8px}));
+		width: max-content; // Shrink-to-fit would stop at half the pane because of `left`.
+		max-width: calc(100% - 16px);
 		transform: translateX(-50%);
 		justify-content: center;
-		opacity: 1;
-		transition: opacity 100ms ease-in-out;
+	}
 
-		@media (prefers-reduced-motion: reduce) {
-			transition: none;
+	// Unibody style: a row of the pane itself, so it never covers text.
+	&.unisastra-floaty-toolbar-dock-unibody {
+		position: relative;
+		bottom: auto;
+		left: auto;
+		flex: 0 0 auto;
+		width: auto;
+		max-width: none;
+		padding-bottom: calc(var(--unisastra-dock-inset, 0px) + 4px);
+		transform: none;
+		border-width: 1px 0 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	// Auto-hidden: actions leave the tab order but keep their space, so the mode
+	// picker does not move under the pointer when they come back.
+	&.unisastra-floaty-toolbar-dock-peek {
+		.unisastra-floaty-toolbar-actions {
+			visibility: hidden;
 		}
 
-		// Auto-hidden but still hoverable: `display: none` would make it
-		// impossible to ever mouseenter it again to bring it back.
-		&.unisastra-floaty-toolbar-dock-peek {
-			opacity: 0.12;
+		&:not(.unisastra-floaty-toolbar-dock-unibody) {
+			background-color: transparent;
+			border-color: transparent;
+			box-shadow: none;
+			pointer-events: none;
+
+			.unisastra-floaty-toolbar-mode-picker {
+				background-color: var(--background-primary);
+				pointer-events: auto;
+			}
 		}
 	}
+}
+
+.unisastra-floaty-toolbar-dock-host {
+	position: relative;
+}
+
+.unisastra-floaty-toolbar-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 1px;
+}
+
+.unisastra-floaty-toolbar-button[aria-disabled="true"] {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.unisastra-floaty-toolbar-dropdown-trigger[aria-disabled="true"] {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.unisastra-floaty-toolbar-dropdown-item[aria-checked="true"] {
+	color: var(--text-normal);
+	font-weight: 600;
 }
 
 .unisastra-floaty-toolbar-divider {

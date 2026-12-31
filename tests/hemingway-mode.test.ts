@@ -105,3 +105,31 @@ describe("HemingwayMode granular key controls", () => {
 		expect(event.defaultPrevented).toBe(false);
 	});
 });
+
+it("binds Hemingway to the owning editor and releases detached targets", () => {
+	const a = new EventTarget(),
+		b = new EventTarget();
+	const make = (dom: EventTarget, enabled: boolean) => ({
+		cm: { contentDOM: dom, state: { facet: () => [{ hemingwayMode: enabled }] } },
+	});
+	const left = make(a, true),
+		right = make(b, false);
+	const targets = [left, right];
+	const tm = {
+		...createTm({ isHemingwayModeEnabled: false }),
+		writingModeContext: {
+			targets: () => targets,
+			validate: (target: typeof left) => targets.includes(target),
+			captureActive: () => right,
+		},
+	};
+	const mode = new HemingwayMode(tm as never);
+	const key = () => Object.assign(new Event("keydown", { cancelable: true }), { key: "ArrowLeft" });
+	mode.updateStatusBarText();
+	expect(a.dispatchEvent(key())).toBe(false);
+	expect(b.dispatchEvent(key())).toBe(true);
+	targets.shift();
+	mode.updateStatusBarText();
+	expect(a.dispatchEvent(key())).toBe(true);
+	mode.dispose();
+});

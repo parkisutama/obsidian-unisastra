@@ -1,5 +1,22 @@
 # Current state
 
+## Editor-scoped modes and dual toolbar - 2026-12-31
+
+Local, not merged. Automated tests pass; nothing here has been checked in Obsidian.
+This replaces the single-surface dock and pin behavior described further down.
+
+- A writing mode applies to one editor. Notes can keep a saved mode when
+  `writingMode.rememberNotes` is on. Writing Focus changes only through its command.
+- `toolbar.dockEnabled` and `toolbar.selectionEnabled` are independent. Each editor has
+  its own dock with a mode picker, a style (`panel` or `unibody`) and an action list per mode.
+- Older flags are read once and still written as a projection. A downgrade shows one
+  surface and may lose the dual setup after it saves.
+- On mobile, 21 approved commands can be added to Obsidian's own toolbar. No plugin
+  toolbar is mounted there.
+
+Evidence: [modes](specs/editor-scoped-writing-modes/tasks.md),
+[toolbar](specs/dual-toolbar/tasks.md).
+
 ## Deploy target verification - 2026-11-16
 
 Merged in #37. Deploy tooling keeps the `OBSIDIAN_VAULT_PLUGIN_PATH` key; by default

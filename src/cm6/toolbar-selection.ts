@@ -9,7 +9,8 @@ export function createToolbarSelectionExtension(controller: ToolbarController) {
 		controller.attach(view);
 		return {
 			update: (update) => {
-				if (update.docChanged) {
+				// A toolbar action also changes the document, but must not collapse the dock it came from.
+				if (update.transactions.some((tr) => tr.docChanged && !tr.isUserEvent("input.toolbar"))) {
 					controller.notifyTyping(view);
 				}
 				if (

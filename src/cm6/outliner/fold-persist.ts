@@ -12,6 +12,7 @@ import {
 } from "@codemirror/language";
 import { Annotation, type EditorState } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { effectiveSettings } from "@/capabilities/features/writing-modes/effects";
 import { getAllListItems } from "@/cm6/list-service";
 import type UnisastraCore from "@/lib";
 import { collectBlockIds, generateUniqueBlockId } from "./block-id";
@@ -183,7 +184,7 @@ export function createFoldPersistExtension(tm: UnisastraCore) {
 			}
 
 			private autoId(state: EditorState, starts: Set<number>): boolean {
-				const settings = tm.settings;
+				const settings = effectiveSettings(tm, this.view);
 				if (
 					!(
 						starts.size &&

@@ -11,6 +11,7 @@
 // extension.
 
 import type { EditorView, Rect } from "@codemirror/view";
+import { effectiveSettings } from "@/capabilities/features/writing-modes/effects";
 import type UnisastraCore from "@/lib";
 import { getEditorDom, getScrollDom } from "./selectors";
 
@@ -113,7 +114,8 @@ export class TypewriterOffsetCalculator {
 		editorDom: HTMLElement,
 		scrollDom: HTMLElement,
 	): number {
-		const isTypewriterScrollEnabled = this.tm.settings.typewriter.isTypewriterScrollEnabled;
+		const isTypewriterScrollEnabled = effectiveSettings(this.tm, this.view).typewriter
+			.isTypewriterScrollEnabled;
 		const isKeepLinesAboveAndBelowEnabled =
 			this.tm.settings.keepLinesAboveAndBelow.isKeepLinesAboveAndBelowEnabled;
 		const isOnlyMaintainTypewriterOffsetWhenReachedEnabled =

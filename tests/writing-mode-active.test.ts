@@ -1,69 +1,87 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Parkis Utama
 
-import { describe, expect, it, vi } from "vitest";
-import WritingModeActive from "@/capabilities/features/writing-modes/active-mode";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { expect, it, vi } from "vitest";
+import SetWritingModeCommand from "@/capabilities/commands/set-writing-mode";
+import {
+	dispatchMode,
+	effectiveSettings,
+	writingModeEffects,
+} from "@/capabilities/features/writing-modes/effects";
 import { DEFAULT_SETTINGS } from "@/capabilities/settings";
+import { createOutlinerExtension } from "@/cm6/outliner";
+import { getEditorDom, getScrollDom, getSizerDom } from "@/cm6/selectors";
 
-function createFakeToggle(tm: { settings: typeof DEFAULT_SETTINGS }, path: string) {
-	const [group, key] = path.split(".");
-	return {
-		applyValue: vi.fn((value: boolean) => {
-			(tm.settings as never as Record<string, Record<string, boolean>>)[group][key] = value;
-		}),
-	};
-}
-
-function createTm() {
+it("WM-01/02 applies both Line Width flags in one local transaction without mutating recipes or selection", () => {
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	const getFileCache = vi.fn().mockReturnValue({});
 	const tm = {
-		saveSettings: vi.fn(),
-		settings: structuredClone(DEFAULT_SETTINGS),
-	} as {
-		settings: typeof DEFAULT_SETTINGS;
-		saveSettings: ReturnType<typeof vi.fn>;
+		settings,
+		plugin: { app: { metadataCache: { getFileCache } } },
+		writingModeContext: { validate: () => true },
 	};
+	function editor() {
+		const cm = {
+			state: EditorState.create({
+				doc: "test",
+				selection: { anchor: 1, head: 3 },
+				extensions: [writingModeEffects, createOutlinerExtension(settings.outliner, vi.fn())],
+			}),
+			dispatch: vi.fn((spec: Parameters<EditorState["update"]>[0]) => {
+				cm.state = cm.state.update(spec).state;
+			}),
+		};
+		return cm;
+	}
+	const a = editor(),
+		b = editor();
+	const initial = b.state;
+	const preset = settings.writingMode.presets.editing;
+	dispatchMode(tm as never, { cm: a } as never, preset);
+	const classes = () => a.state.facet(EditorView.editorAttributes);
+	expect(classes()).toContainEqual({
+		class: expect.stringContaining("unisastra-max-chars-per-line unisastra-warn-long-line"),
+	});
+	preset.maxChars = false;
+	const read = () => effectiveSettings(tm as never, a as never).maxChars;
+	expect(read()).toMatchObject({ isWarnLongLineEnabled: true, isMaxCharsPerLineEnabled: true });
+	expect(a.dispatch).toHaveBeenCalledTimes(1);
+	expect(a.state.selection.eq(initial.selection)).toBe(true);
+	expect(a.state.doc.eq(initial.doc)).toBe(true);
+	expect(effectiveSettings(tm as never, b as never)).toBe(settings);
+	dispatchMode(tm as never, { cm: a } as never, preset);
+	expect(read()).toMatchObject({ isWarnLongLineEnabled: false, isMaxCharsPerLineEnabled: false });
+	getFileCache.mockReturnValue({ frontmatter: { unisastra: false } });
+	dispatchMode(tm as never, { cm: a } as never, { ...preset, dimming: true });
+	expect(classes()).toContainEqual({ class: "unisastra-local-mode" });
+	dispatchMode(tm as never, { cm: a } as never, null);
+	expect(effectiveSettings(tm as never, a as never)).toBe(settings);
+});
 
-	const maxCharSettingKeys = [
-		"maxChars.isMaxCharsPerLineEnabled",
-		"maxChars.isWarnLongLineEnabled",
-	];
+it("WM-01 queries only the target editor even when another split is focused", () => {
+	const sizer = {};
+	const view = { dom: { querySelector: () => sizer }, scrollDOM: { querySelector: () => sizer } };
+	expect(getEditorDom(view as never)).toBe(view.dom);
+	expect(getScrollDom(view as never)).toBe(view.scrollDOM);
+	expect(getSizerDom(view as never)).toBe(sizer);
+});
 
-	return {
-		...tm,
-		features: {
-			maxChar: Object.fromEntries(
-				maxCharSettingKeys.map((key) => [key, createFakeToggle(tm, key)]),
-			),
-		},
+it("WM-01/07 keeps legacy commands inert without an eligible active editor", () => {
+	const addCommand = vi.fn(),
+		select = vi.fn(),
+		saveSettings = vi.fn();
+	const tm = {
+		plugin: { addCommand },
+		writingModeContext: { captureActive: () => null },
+		writingModes: { select },
+		saveSettings,
 	};
-}
-
-describe("WritingModeActive.applyPreset", () => {
-	it("turns off Warn Long Line together with Limit Max Chars when a preset disables Line Width", () => {
-		const tm = createTm();
-		const active = new WritingModeActive(tm as never);
-
-		// simulate the user manually enabling the independent Warn Long Line
-		// toggle while a maxChars-enabled preset (e.g. Editing) was active
-		tm.settings.maxChars.isMaxCharsPerLineEnabled = true;
-		tm.settings.maxChars.isWarnLongLineEnabled = true;
-
-		active.applyPreset(DEFAULT_SETTINGS.writingMode.presets.idea);
-
-		expect(tm.settings.maxChars.isMaxCharsPerLineEnabled).toBe(false);
-		expect(tm.settings.maxChars.isWarnLongLineEnabled).toBe(false);
-	});
-
-	it("turns Warn Long Line back on together with Limit Max Chars for a preset that enables Line Width", () => {
-		const tm = createTm();
-		const active = new WritingModeActive(tm as never);
-
-		tm.settings.maxChars.isMaxCharsPerLineEnabled = false;
-		tm.settings.maxChars.isWarnLongLineEnabled = false;
-
-		active.applyPreset(DEFAULT_SETTINGS.writingMode.presets.editing);
-
-		expect(tm.settings.maxChars.isMaxCharsPerLineEnabled).toBe(true);
-		expect(tm.settings.maxChars.isWarnLongLineEnabled).toBe(true);
-	});
+	new SetWritingModeCommand(tm as never, "editing", "Editing").load();
+	const command = addCommand.mock.calls[0][0];
+	expect(command.id).toBe("set-writing-mode-editing");
+	command.callback();
+	expect(select).not.toHaveBeenCalled();
+	expect(saveSettings).not.toHaveBeenCalled();
 });

@@ -61,6 +61,7 @@ export default class WritingModePresetConfig extends Feature {
 		);
 
 		for (const featureKey of Object.keys(FEATURE_LABELS) as Array<keyof WritingModePreset>) {
+			if (featureKey === "writingFocus") continue;
 			settingGroup.addSetting((setting) =>
 				setting
 					.setName(FEATURE_LABELS[featureKey])

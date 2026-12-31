@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2025-2026 Parkis Utama
+
+// Contract between the controller, which owns targets and lifecycle, and the DOM in
+// components/floaty-toolbar. A host stops answering as soon as its surface is dropped.
+import type { WritingMode } from "@/capabilities/settings";
+import type { ToolbarAction } from "./actions";
+import type { ToolbarTarget } from "./executor";
+import type { ToolbarActionId, ToolbarItemId, ToolbarModeId, ToolbarSettings } from "./settings";
+
+export type SurfaceKind = "dock" | "selection";
+export type OptionalActionId = Exclude<ToolbarActionId, ToolbarItemId>;
+
+export interface ToolbarCalloutOption {
+	readonly id: string;
+	readonly label: string;
+}
+export interface OptionalActionView {
+	readonly icon: string;
+	readonly label: string;
+}
+export interface SurfaceModel {
+	readonly callouts: readonly ToolbarCalloutOption[];
+	/** Dock bounds the selection toolbar has to avoid. */
+	readonly dockRect: DOMRect | null;
+	readonly dockStyle: ToolbarSettings["dockStyle"];
+	readonly docked: boolean;
+	/** False hides the actions of an auto-hiding dock; the mode picker stays. */
+	readonly expanded: boolean;
+	readonly headingLevel: number;
+	/** Full stored order, including optional actions that are unavailable right now. */
+	readonly items: readonly ToolbarActionId[];
+	readonly locked: boolean;
+	readonly mode: ToolbarModeId;
+	readonly modes: ReadonlyArray<{ mode: WritingMode; label: string }>;
+	readonly optional: Partial<Record<OptionalActionId, OptionalActionView>>;
+	/** Selection head in viewport coordinates, or null to hide the selection toolbar. */
+	readonly selection: { bottom: number; left: number; top: number } | null;
+}
+export interface SurfaceHost {
+	/** Pins the current editor, document and range; call when a menu opens or an action starts. */
+	capture: () => ToolbarTarget | null;
+	readonly doc: Document;
+	execute: (action: ToolbarAction, target: ToolbarTarget | null) => void;
+	focusEditor: () => void;
+	readonly kind: SurfaceKind;
+	readonly mount: HTMLElement;
+	openCalloutManager: () => void;
+	reorder: (mode: ToolbarModeId, order: ToolbarActionId[]) => void;
+	reportDock: (event: "leave" | "reveal", held: boolean) => void;
+	runOptional: (id: OptionalActionId) => void;
+	selectMode: (mode: WritingMode) => void;
+	togglePin: () => void;
+}
+export interface ToolbarSurface {
+	destroy: () => void;
+	rect: () => DOMRect | null;
+	update: (model: SurfaceModel) => void;
+}
+export type SurfaceFactory = (host: SurfaceHost) => ToolbarSurface;

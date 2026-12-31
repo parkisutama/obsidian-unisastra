@@ -16,6 +16,7 @@ import { Command } from "@/capabilities/base/command";
 import type { ToolbarAction } from "@/capabilities/features/toolbar/actions";
 import { executeToolbarAction } from "@/capabilities/features/toolbar/executor";
 import type UnisastraCore from "@/lib";
+import { MOBILE_COMMAND_IDS } from "./mobile-commands";
 
 function editorViewOf(editor: Editor): EditorView | null {
 	return (editor as unknown as { cm?: EditorView }).cm ?? null;
@@ -26,8 +27,8 @@ function editorViewOf(editor: Editor): EditorView | null {
  * toolbar UI uses (`tm.toolbar.target()` + `executeToolbarAction`), so a
  * command-palette invocation is refused/accepted under the same conditions
  * as clicking the toolbar button (disabled/Reading Mode/Hemingway/stale
- * target/etc.). Hidden from the palette on mobile — the toolbar itself is
- * desktop-only — and when the active editor has no live CM6 view to target.
+ * target/etc.). On mobile only the approved IDs are offered, for Obsidian's own
+ * toolbar; there is no second toolbar. Hidden when the editor has no live CM6 view.
  */
 function registerToolbarActionCommand(
 	tm: UnisastraCore,
@@ -43,7 +44,7 @@ function registerToolbarActionCommand(
 			editor: Editor,
 			_ctx: MarkdownView | MarkdownFileInfo,
 		): boolean => {
-			if (Platform.isMobile) {
+			if (Platform.isMobile && !(MOBILE_COMMAND_IDS.has(id) && tm.toolbar.platformAllowed())) {
 				return false;
 			}
 			const cm = editorViewOf(editor);
@@ -54,11 +55,15 @@ function registerToolbarActionCommand(
 				return true;
 			}
 			const target = tm.toolbar.target(cm);
-			Promise.resolve(executeToolbarAction(target, action)).then((issue) => {
-				if (issue) {
-					new Notice(issue);
-				}
-			});
+			Promise.resolve(executeToolbarAction(target, action))
+				.then((issue) => {
+					if (issue) {
+						new Notice(issue);
+					}
+				})
+				.catch((error: unknown) => {
+					console.error("Unisastra: toolbar command failed.", error);
+				});
 			return true;
 		},
 	});

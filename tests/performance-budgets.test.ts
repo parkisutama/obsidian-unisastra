@@ -15,7 +15,7 @@ vi.mock("obsidian", () => ({
 
 import { FeatureToggle } from "@/capabilities/base/feature-toggle";
 import { ToolbarController } from "@/capabilities/features/toolbar/controller";
-import WritingModeActive from "@/capabilities/features/writing-modes/active-mode";
+
 import { DEFAULT_SETTINGS } from "@/capabilities/settings";
 import createUnisastraViewPlugin from "@/cm6/plugin";
 import { createLivePreviewPlugin } from "@/gfm-anchor/live-preview";
@@ -95,6 +95,7 @@ it("releases all editor observers and queued startup frames across 50 cycles", (
 	settings.general.isPluginActivated = false;
 	const tm = {
 		settings,
+		writingModeContext: { capture: () => null, attach: () => () => {} },
 		perWindowProps: {
 			allBodyClasses: [],
 			persistentBodyClasses: [],
@@ -106,7 +107,7 @@ it("releases all editor observers and queued startup frames across 50 cycles", (
 		getRestoreCursorPositionFeature: vi.fn(),
 	};
 	const view = {
-		dom: { ownerDocument: env.doc },
+		dom: { ownerDocument: env.doc, querySelector: () => null },
 		state: EditorState.create(),
 		dispatch: vi.fn(),
 	};
@@ -127,14 +128,16 @@ it("does no disabled toolbar rendering and keeps elapsed time when timer display
 	const settings = structuredClone(DEFAULT_SETTINGS);
 	const controller = new ToolbarController({
 		settings,
+		writingModeContext: { capture: () => null },
 		plugin: { app: { workspace: { containerEl: { ownerDocument: env.doc } } } },
 	} as never);
 	const view = { dom: { ownerDocument: env.doc }, hasFocus: true };
+	controller.attach(view as never);
 	for (let index = 0; index < 100; index++) {
 		controller.changed(view as never);
 	}
 	expect(env.win.requestAnimationFrame).not.toHaveBeenCalled();
-	settings.toolbar.enabled = true;
+	settings.toolbar.selectionEnabled = true;
 	settings.toolbar.timers.sessionVisible = false;
 	settings.toolbar.timers.fileVisible = false;
 	controller.refresh();
@@ -145,7 +148,7 @@ it("does no disabled toolbar rendering and keeps elapsed time when timer display
 	controller.refresh();
 	expect(env.win.setInterval).toHaveBeenCalledTimes(1);
 	expect(env.frames.size).toBe(1);
-	settings.toolbar.enabled = false;
+	settings.toolbar.selectionEnabled = false;
 	controller.refresh();
 	expect(env.frames.size).toBe(0);
 	expect(env.win.clearInterval).toHaveBeenCalledTimes(1);
@@ -209,7 +212,7 @@ it("GFM skips selection-only scans, coalesces invalidations and cleans up", () =
 	expect(events.offref).toHaveBeenCalledTimes(3);
 });
 
-it("preset state application does not persist intermediate values; standalone toggle still saves", async () => {
+it("standalone toggle saves each change", async () => {
 	class Toggle extends FeatureToggle {
 		readonly settingKey = "maxChars.isWarnLongLineEnabled" as const;
 		protected settingTitle = "test";
@@ -226,12 +229,8 @@ it("preset state application does not persist intermediate values; standalone to
 	};
 	const toggle = new Toggle(tm as never);
 	tm.features.maxChar[toggle.settingKey] = toggle;
-	const preset = new WritingModeActive(tm as never);
-	preset.applyMode("editing");
-	preset.applyMode("editing");
+	toggle.toggle(true);
 	expect(toggle.enable).toHaveBeenCalledTimes(1);
-	expect(tm.saveSettings).not.toHaveBeenCalled();
-	await tm.saveSettings();
 	expect(tm.saveSettings).toHaveBeenCalledTimes(1);
 	toggle.toggle(false);
 	expect(tm.saveSettings).toHaveBeenCalledTimes(2);

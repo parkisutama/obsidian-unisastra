@@ -1,5 +1,22 @@
 # Development status
 
+## Editor-scoped modes and dual toolbar — 2026-12-31
+
+Local branch only, not pushed. Every `pnpm run verify` step passes except conformance (19 of 20),
+which still sees two deleted toolbar files in the Git index. It passes 20 of 20 against a
+temporary index with all changes; rerun the full gate after staging. Native acceptance has not been run on
+desktop, popout or mobile, so WM-END and TB-END stay open. See the
+[modes ledger](specs/editor-scoped-writing-modes/tasks.md) and
+[toolbar ledger](specs/dual-toolbar/tasks.md). Journaling (04) and extraction (05) have
+not started.
+
+## Dependency health — 2026-12-31
+
+Local only. Node 24.24.0 and pnpm 12.10.1 passed frozen install, check, verify and
+full and production audits with zero findings before editor changes. See the
+[dependency ledger](specs/dependency-health/tasks.md) for retained versions,
+CI checks and native validation limits. The scheduled audit has not run on GitHub.
+
 ## Security hardening merged - 2026-11-16
 
 SEC-H01 to SEC-H05 are merged to `main`: PR 35 (CI audit and release-source guard),

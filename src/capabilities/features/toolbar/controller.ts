@@ -4,9 +4,12 @@
 import { EditorView } from "@codemirror/view";
 import { MarkdownView, Notice, Platform } from "obsidian";
 import { calloutMenuOptions } from "@/capabilities/features/callouts/settings";
+import type { WritingModeTarget } from "@/capabilities/features/writing-modes/context";
+import { effectiveSettings } from "@/capabilities/features/writing-modes/effects";
+import { WRITING_MODES } from "@/capabilities/features/writing-modes/modes";
 import { getVisibleRange } from "@/cm6/outliner/utils";
 import type UnisastraCore from "@/lib";
-import type { ToolbarAction } from "./actions";
+import { detectHeadingLevel, type ToolbarAction } from "./actions";
 import {
 	type ElapsedState,
 	EMPTY_FILE_ELAPSED,
@@ -18,57 +21,51 @@ import {
 } from "./elapsed";
 import { executeToolbarAction, type ToolbarTarget } from "./executor";
 import { hudSegments } from "./hud";
-import { setDockMode, type ToolbarItemId, type ToolbarSettings } from "./settings";
+import { TOOLBAR_ITEMS, type ToolbarItemId, toolbarActive } from "./settings";
+import type {
+	OptionalActionId,
+	OptionalActionView,
+	SurfaceFactory,
+	SurfaceHost,
+	SurfaceKind,
+	SurfaceModel,
+	ToolbarSurface,
+} from "./surface";
 
-export function dockVisibility(
-	mode: ToolbarSettings["mode"],
-	persistent: boolean,
-	visible: boolean,
-	event: "typing" | "leave" | "reveal",
-): boolean {
-	if (mode !== "dock") {
-		return false;
-	}
-	if (persistent || event === "reveal") {
-		return true;
-	}
-	return event === "typing" || event === "leave" ? false : visible;
-}
 export type DockEvent = "typing" | "leave" | "reveal";
-export interface ToolbarElapsedSnapshot {
-	readonly fileMs: number;
-	readonly sessionMs: number;
+
+/** Whether the dock's actions show. `held` means a control has focus or a menu is open. */
+export function dockExpanded(persistent: boolean, held: boolean, event: DockEvent): boolean {
+	return persistent || held || event === "reveal";
 }
-export interface ToolbarCalloutOption {
-	readonly id: string;
-	readonly label: string;
+
+/** Supplied by composition for modules the toolbar must not import (Journaling, Extract). */
+export type OptionalActions = Partial<
+	Record<OptionalActionId, OptionalActionView & { run: (target: WritingModeTarget) => void }>
+>;
+
+interface LiveSurface {
+	alive: boolean;
+	readonly surface: ToolbarSurface;
 }
-export interface ToolbarSurface {
-	destroy: () => void;
-	update: (
-		view: EditorView | null,
-		settings: ToolbarSettings,
-		dockVisible: boolean,
-		elapsed: ToolbarElapsedSnapshot,
-		calloutOptions: readonly ToolbarCalloutOption[],
-	) => void;
+interface EditorEntry {
+	doc: Document;
+	expanded: boolean;
+	held: boolean;
+	readonly surfaces: Map<SurfaceKind, LiveSurface>;
+	target: WritingModeTarget | null;
+	readonly view: EditorView;
 }
-export type SurfaceFactory = (
-	doc: Document,
-	execute: (action: ToolbarAction) => void,
-	reportDockEvent: (event: DockEvent) => void,
-	resetSession: () => void,
-	openCalloutManager: () => void,
-	togglePin: () => void,
-	reorderButtons: (newOrder: ToolbarItemId[]) => void,
-) => ToolbarSurface;
+
+function reportSaveFailure(error: unknown): void {
+	console.error("Unisastra: failed to save settings.", error);
+}
 
 export class ToolbarController {
-	private readonly editors = new Set<EditorView>();
+	private readonly editors = new Map<EditorView, EditorEntry>();
 	private readonly active = new Map<Document, EditorView>();
-	private readonly surfaces = new Map<Document, ToolbarSurface>();
-	private readonly frames = new Map<Document, number>();
-	private readonly dockVisible = new Map<Document, boolean>();
+	private readonly frames = new Map<Document, { id: number; win: Window }>();
+	private readonly dirty = new Set<EditorEntry>();
 	private readonly fileElapsed = new Map<Document, FileElapsedState>();
 	private session: ElapsedState = STOPPED_ELAPSED;
 	private statusBarEl: HTMLElement | null = null;
@@ -77,14 +74,28 @@ export class ToolbarController {
 	private tickIntervalSeconds: number | null = null;
 	private disposed = false;
 	private factory: SurfaceFactory | null = null;
+	private optional: OptionalActions = {};
 	private readonly tm: UnisastraCore;
 	constructor(tm: UnisastraCore) {
 		this.tm = tm;
 	}
 
+	private get enabled(): boolean {
+		return toolbarActive(this.tm.settings.toolbar);
+	}
+	private get mainDocument(): Document {
+		return this.tm.plugin.app.workspace.containerEl.ownerDocument;
+	}
 	setSurfaceFactory(factory: SurfaceFactory): void {
 		this.factory = factory;
 		this.refresh();
+	}
+	setOptionalActions(actions: OptionalActions): void {
+		this.optional = actions;
+		this.refresh();
+	}
+	optionalActions(): OptionalActions {
+		return this.optional;
 	}
 	load(): void {
 		const workspace = this.tm.plugin.app.workspace;
@@ -99,13 +110,9 @@ export class ToolbarController {
 					view instanceof MarkdownView
 						? (view.editor as unknown as { cm?: EditorView }).cm
 						: undefined;
-				if (cm && this.editors.has(cm)) {
-					this.active.set(doc, cm);
-				} else {
-					this.active.delete(doc);
-				}
+				this.setActive(doc, cm && this.editors.has(cm) ? cm : null);
 				this.syncFileElapsed(view, doc);
-				this.schedule(doc);
+				this.updateStatusBarHud();
 			}),
 		);
 		this.tm.plugin.registerEvent(
@@ -116,7 +123,17 @@ export class ToolbarController {
 				}
 				const doc = view.containerEl.ownerDocument;
 				this.syncFileElapsed(view, doc);
-				this.schedule(doc);
+				this.refresh();
+			}),
+		);
+		this.tm.plugin.registerEvent(workspace.on("resize", () => this.scheduleAll()));
+		this.tm.plugin.registerEvent(
+			this.tm.plugin.app.metadataCache.on("changed", (file) => {
+				for (const entry of this.editors.values()) {
+					if (entry.target?.file === file) {
+						this.schedule(entry);
+					}
+				}
 			}),
 		);
 		this.tm.plugin.registerEvent(
@@ -142,7 +159,7 @@ export class ToolbarController {
 		);
 	}
 	private syncSession(): void {
-		const enabled = this.tm.settings.toolbar.enabled;
+		const enabled = this.enabled;
 		if (enabled && this.session.startedAt === null) {
 			this.session = startElapsed(Date.now());
 		} else if (!enabled && this.session.startedAt !== null) {
@@ -167,7 +184,7 @@ export class ToolbarController {
 			}
 			this.stopTick();
 		}
-		const win = this.tm.plugin.app.workspace.containerEl.ownerDocument.defaultView;
+		const win = this.mainDocument.defaultView;
 		if (!win) {
 			return;
 		}
@@ -178,40 +195,25 @@ export class ToolbarController {
 		if (this.tickHandle === null) {
 			return;
 		}
-		const win = this.tm.plugin.app.workspace.containerEl.ownerDocument.defaultView;
+		const win = this.mainDocument.defaultView;
 		win?.clearInterval(this.tickHandle);
 		this.tickHandle = null;
 		this.tickIntervalSeconds = null;
 	}
 	private tick(): void {
-		for (const doc of new Set([...this.active.keys(), ...this.surfaces.keys()])) {
-			this.schedule(doc);
-		}
+		this.updateStatusBarHud();
 	}
 	resetSession(): void {
 		if (this.session.startedAt !== null) {
 			this.session = startElapsed(Date.now());
+			this.updateStatusBarHud();
 		}
 	}
+	/** Pinning only turns the dock on or off; the selection toolbar keeps its own setting. */
 	togglePin(): void {
 		const toolbar = this.tm.settings.toolbar;
-		const refusal = setDockMode(toolbar, toolbar.mode !== "dock");
-		if (refusal) {
-			new Notice(refusal);
-			return;
-		}
-		this.tm.saveSettings().catch((error: unknown) => {
-			console.error("Unisastra: failed to save settings.", error);
-		});
-	}
-	reorderButtons(newOrder: ToolbarItemId[]): void {
-		this.tm.settings.toolbar.buttonOrder = newOrder;
-		this.tm.saveSettings().catch((error: unknown) => {
-			console.error("Unisastra: failed to save settings.", error);
-		});
-		for (const doc of this.active.keys()) {
-			this.schedule(doc);
-		}
+		toolbar.dockEnabled = !toolbar.dockEnabled;
+		this.tm.saveSettings().catch(reportSaveFailure);
 	}
 	getSessionElapsedMs(now = Date.now()): number {
 		return elapsedMs(this.session, now);
@@ -220,196 +222,370 @@ export class ToolbarController {
 		const state = this.fileElapsed.get(doc);
 		return state ? elapsedMs(state.elapsed, now) : 0;
 	}
+
 	attach(view: EditorView): void {
 		if (this.disposed || Platform.isMobile) {
 			return;
 		}
-		this.editors.add(view);
+		this.editors.set(view, {
+			doc: view.dom.ownerDocument,
+			expanded: true,
+			held: false,
+			surfaces: new Map(),
+			target: null,
+			view,
+		});
 		this.changed(view);
 	}
 	changed(view: EditorView): void {
-		if (this.disposed) {
+		const entry = this.editors.get(view);
+		if (this.disposed || !entry) {
 			return;
 		}
 		const doc = view.dom.ownerDocument;
 		if (view.hasFocus || !this.active.has(doc)) {
-			this.active.set(doc, view);
+			this.setActive(doc, view);
 		}
-		if (this.tm.settings.toolbar.enabled) {
-			this.schedule(doc);
-		}
+		this.schedule(entry);
 	}
 	notifyTyping(view: EditorView): void {
-		this.reportDockEvent(view.dom.ownerDocument, "typing");
-	}
-	reportDockEvent(doc: Document, event: DockEvent): void {
-		if (this.disposed || !this.tm.settings.toolbar.enabled) {
-			return;
+		const entry = this.editors.get(view);
+		if (entry) {
+			this.dockEvent(entry, "typing");
 		}
-		const toolbar = this.tm.settings.toolbar;
-		const current = this.dockVisible.get(doc) ?? true;
-		this.dockVisible.set(
-			doc,
-			dockVisibility(toolbar.mode, toolbar.dockAlwaysVisible, current, event),
-		);
-		this.schedule(doc);
 	}
 	detach(view: EditorView): void {
-		this.editors.delete(view);
-		const doc = view.dom.ownerDocument;
-		if (this.active.get(doc) === view) {
-			this.active.delete(doc);
+		const entry = this.editors.get(view);
+		if (!entry) {
+			return;
 		}
-		this.schedule(doc);
-	}
-	private markdownView(cm: EditorView): MarkdownView | null {
-		for (const leaf of this.tm.plugin.app.workspace.getLeavesOfType("markdown")) {
-			if (
-				leaf.view instanceof MarkdownView &&
-				(leaf.view.editor as unknown as { cm?: EditorView }).cm === cm
-			) {
-				return leaf.view;
+		this.dropSurfaces(entry);
+		this.editors.delete(view);
+		this.dirty.delete(entry);
+		for (const [doc, active] of this.active) {
+			if (active === view) {
+				this.active.delete(doc);
 			}
 		}
-		return null;
+		if (![...this.editors.values()].some((other) => other.doc === entry.doc)) {
+			this.cancelFrame(entry.doc);
+		}
+		this.updateStatusBarHud();
 	}
+	private setActive(doc: Document, view: EditorView | null): void {
+		const previous = this.active.get(doc);
+		if (previous === (view ?? undefined)) {
+			return;
+		}
+		if (view) {
+			this.active.set(doc, view);
+		} else {
+			this.active.delete(doc);
+		}
+		// Only the active editor of a window shows a selection toolbar.
+		for (const changed of [previous, view]) {
+			const entry = changed && this.editors.get(changed);
+			if (entry) {
+				this.schedule(entry);
+			}
+		}
+	}
+	private dockEvent(entry: EditorEntry, event: DockEvent): void {
+		const { dockAlwaysVisible } = this.tm.settings.toolbar;
+		const expanded = dockExpanded(dockAlwaysVisible, entry.held, event);
+		if (expanded !== entry.expanded) {
+			entry.expanded = expanded;
+			this.schedule(entry);
+		}
+	}
+
+	platformAllowed(): boolean {
+		const { enabledPlatforms } = this.tm.settings.general;
+		return enabledPlatforms !== (Platform.isMobile ? "desktop" : "mobile");
+	}
+	private available(target: WritingModeTarget): boolean {
+		return (
+			this.tm.settings.general.isPluginActivated &&
+			this.platformAllowed() &&
+			this.tm.plugin.app.metadataCache.getFileCache(target.file)?.frontmatter?.unisastra !== false
+		);
+	}
+	private editable(view: EditorView): boolean {
+		return view.dom.isConnected && view.state.facet(EditorView.editable) && !view.state.readOnly;
+	}
+	/** Bound to the editor, file, document and range at call time; any later change refuses the edit. */
 	target(view: EditorView): ToolbarTarget {
-		const doc = view.dom.ownerDocument;
-		const source = this.markdownView(view);
-		const path = source?.file?.path;
+		const context = this.tm.writingModeContext;
+		const token = context.capture(view);
+		const doc = view.state.doc;
+		const { from, to } = view.state.selection.main;
 		return {
 			get state() {
 				return view.state;
 			},
 			dispatch: (spec) => view.dispatch(spec),
 			readClipboardText: () => {
-				const clipboard = doc.defaultView?.navigator.clipboard;
+				const clipboard = view.dom.ownerDocument.defaultView?.navigator.clipboard;
 				if (!clipboard?.readText) {
 					return Promise.reject(new Error("Clipboard access unavailable."));
 				}
 				return clipboard.readText();
 			},
 			policy: () => {
-				const sourceNow = this.markdownView(view);
-				const general = this.tm.settings.general;
-				const frontmatter = sourceNow?.file
-					? this.tm.plugin.app.metadataCache.getFileCache(sourceNow.file)?.frontmatter
-					: undefined;
+				const range = view.state.selection.main;
 				return {
-					enabled:
-						this.tm.settings.toolbar.enabled &&
-						general.isPluginActivated &&
-						general.enabledPlatforms !== "mobile" &&
-						!Platform.isMobile &&
-						frontmatter?.unisastra !== false,
+					// The surface settings are desktop-only; mobile commands have no surface to enable.
+					enabled: (Platform.isMobile || this.enabled) && (token === null || this.available(token)),
 					current:
 						!this.disposed &&
-						this.active.get(doc) === view &&
-						view.dom.isConnected &&
-						view.state.facet(EditorView.editable) &&
-						sourceNow !== null &&
-						sourceNow.getMode() === "source" &&
-						sourceNow.file?.path === path,
-					hemingway: this.tm.settings.hemingwayMode.isHemingwayModeEnabled,
+						context.validate(token, { requireActive: true }) &&
+						this.editable(view) &&
+						view.state.doc === doc &&
+						range.from === from &&
+						range.to === to,
+					hemingway: effectiveSettings(this.tm, view).hemingwayMode.isHemingwayModeEnabled,
 					smartUrl: this.tm.settings.toolbar.smartUrl,
 					visible: getVisibleRange(view.state),
 				};
 			},
 		};
 	}
-	execute(doc: Document, action: ToolbarAction): void {
-		const view = this.active.get(doc);
-		if (!view) {
-			return;
-		}
-		Promise.resolve(executeToolbarAction(this.target(view), action))
-			.then((issue) => {
-				if (issue) {
-					new Notice(issue);
-				} else {
-					view.focus();
-				}
-				this.schedule(doc);
-			})
-			.catch((error: unknown) => {
-				console.error("Unisastra: toolbar action failed.", error);
-			});
-	}
+
 	refresh(): void {
 		if (this.disposed) {
 			return;
 		}
 		this.syncSession();
-		for (const doc of new Set([...this.active.keys(), ...this.surfaces.keys()])) {
-			if (this.tm.settings.toolbar.enabled) {
-				this.reportDockEvent(doc, "reveal");
-			} else {
-				const frame = this.frames.get(doc);
-				if (frame !== undefined) {
-					doc.defaultView?.cancelAnimationFrame(frame);
-					this.frames.delete(doc);
-				}
-				this.schedule(doc);
-			}
+		if (this.enabled) {
+			this.scheduleAll();
+			return;
+		}
+		for (const entry of this.editors.values()) {
+			this.dropSurfaces(entry);
+			this.cancelFrame(entry.doc);
+		}
+		this.dirty.clear();
+		this.updateStatusBarHud();
+	}
+	private scheduleAll(): void {
+		for (const entry of this.editors.values()) {
+			this.schedule(entry);
 		}
 	}
-	private schedule(doc: Document): void {
+	private schedule(entry: EditorEntry): void {
+		if (this.disposed || !this.enabled) {
+			return;
+		}
+		// Obsidian can move a live editor into another window.
+		const doc = entry.view.dom.ownerDocument;
+		if (doc !== entry.doc) {
+			this.dropSurfaces(entry);
+			entry.doc = doc;
+		}
+		this.dirty.add(entry);
 		const win = doc.defaultView;
-		if (this.disposed || !win || this.frames.has(doc)) {
+		if (!win || this.frames.has(doc)) {
 			return;
 		}
-		if (!this.tm.settings.toolbar.enabled) {
-			this.surfaces.get(doc)?.destroy();
-			this.surfaces.delete(doc);
-			this.updateStatusBarHud(doc, false);
-			return;
-		}
-		const frame = win.requestAnimationFrame(() => {
+		const id = win.requestAnimationFrame(() => {
 			this.frames.delete(doc);
-			this.render(doc);
+			for (const pending of [...this.dirty]) {
+				if (pending.doc === doc) {
+					this.dirty.delete(pending);
+					this.render(pending);
+				}
+			}
+			this.updateStatusBarHud();
 		});
-		this.frames.set(doc, frame);
+		this.frames.set(doc, { id, win });
 	}
-	private render(doc: Document): void {
-		const view = this.active.get(doc);
-		const target = view && this.tm.settings.toolbar.enabled ? this.target(view).policy() : null;
-		if (!(target?.enabled && target.current && this.factory)) {
-			this.surfaces.get(doc)?.destroy();
-			this.surfaces.delete(doc);
-			this.dockVisible.delete(doc);
-			this.updateStatusBarHud(doc, false);
+	private cancelFrame(doc: Document): void {
+		const frame = this.frames.get(doc);
+		if (frame) {
+			frame.win.cancelAnimationFrame(frame.id);
+			this.frames.delete(doc);
+		}
+	}
+	private render(entry: EditorEntry): void {
+		const { view } = entry;
+		const target = this.tm.writingModeContext.capture(view);
+		if (target !== entry.target) {
+			this.dropSurfaces(entry);
+			entry.target = target;
+		}
+		if (!(target && this.factory && this.available(target) && this.editable(view))) {
+			this.dropSurfaces(entry);
 			return;
 		}
-		let surface = this.surfaces.get(doc);
-		if (!surface) {
-			surface = this.factory(
-				doc,
-				(action) => this.execute(doc, action),
-				(event) => this.reportDockEvent(doc, event),
-				() => this.resetSession(),
-				() => this.tm.openCalloutManager(),
-				() => this.togglePin(),
-				(newOrder) => this.reorderButtons(newOrder),
-			);
-			this.surfaces.set(doc, surface);
+		const { settings } = this.tm;
+		const { toolbar } = settings;
+		const mode = this.tm.writingModes.current(target);
+		const { selection, doc } = view.state;
+		const locked = effectiveSettings(this.tm, view).hemingwayMode.isHemingwayModeEnabled;
+		const model: SurfaceModel = {
+			callouts: calloutMenuOptions(settings.callouts),
+			docked: toolbar.dockEnabled,
+			dockRect: null,
+			dockStyle: toolbar.dockStyle,
+			expanded: toolbar.dockAlwaysVisible || entry.expanded,
+			headingLevel: detectHeadingLevel(doc.lineAt(selection.main.head).text),
+			items: toolbar.actionsByMode[mode],
+			locked,
+			mode,
+			modes: WRITING_MODES,
+			optional: this.optional,
+			selection: null,
+		};
+		if (toolbar.dockEnabled) {
+			this.surface(entry, target, "dock").update(model);
+		} else {
+			this.dropSurface(entry, "dock");
 		}
-		const toolbar = this.tm.settings.toolbar;
-		const calloutOptions = calloutMenuOptions(this.tm.settings.callouts);
-		surface.update(
-			view ?? null,
-			toolbar,
-			this.dockVisible.get(doc) ?? true,
-			{
-				sessionMs: this.getSessionElapsedMs(),
-				fileMs: this.getFileElapsedMs(doc),
+		if (!toolbar.selectionEnabled) {
+			this.dropSurface(entry, "selection");
+			return;
+		}
+		const eligible =
+			this.active.get(entry.doc) === view &&
+			!locked &&
+			!selection.main.empty &&
+			selection.ranges.length === 1;
+		if (eligible || entry.surfaces.has("selection")) {
+			this.surface(entry, target, "selection").update({
+				...model,
+				dockRect: entry.surfaces.get("dock")?.surface.rect() ?? null,
+				items: toolbar.buttonOrder,
+				selection: eligible ? view.coordsAtPos(selection.main.head) : null,
+			});
+		}
+	}
+	private surface(
+		entry: EditorEntry,
+		target: WritingModeTarget,
+		kind: SurfaceKind,
+	): ToolbarSurface {
+		const existing = entry.surfaces.get(kind);
+		if (existing) {
+			return existing.surface;
+		}
+		const factory = this.factory as SurfaceFactory;
+		const live: { alive: boolean; surface?: ToolbarSurface } = { alive: true };
+		const surface = factory(this.host(entry, target, kind, () => live.alive));
+		live.surface = surface;
+		entry.surfaces.set(kind, live as LiveSurface);
+		return surface;
+	}
+	private host(
+		entry: EditorEntry,
+		target: WritingModeTarget,
+		kind: SurfaceKind,
+		alive: () => boolean,
+	): SurfaceHost {
+		const { tm } = this;
+		const { view } = entry;
+		const usable = () => alive() && !this.disposed && tm.writingModeContext.validate(target);
+		return {
+			doc: entry.doc,
+			kind,
+			mount: kind === "dock" ? target.view.containerEl : entry.doc.body,
+			capture: () => {
+				if (!usable()) {
+					return null;
+				}
+				// Using a dock is an explicit choice of its editor, even when another pane has focus.
+				if (tm.writingModeContext.captureActive() !== target) {
+					tm.plugin.app.workspace.setActiveLeaf(target.leaf, { focus: false });
+				}
+				this.setActive(entry.doc, view);
+				return this.target(view);
 			},
-			calloutOptions,
-		);
-		this.updateStatusBarHud(doc, true);
+			execute: (action, captured) => {
+				if (usable() && captured) {
+					this.execute(entry, action, captured);
+				}
+			},
+			focusEditor: () => {
+				if (usable()) {
+					view.focus();
+				}
+			},
+			openCalloutManager: () => {
+				if (usable()) {
+					tm.openCalloutManager();
+				}
+			},
+			reorder: (mode, order) => {
+				if (!usable()) {
+					return;
+				}
+				const { toolbar } = tm.settings;
+				if (kind === "selection") {
+					toolbar.buttonOrder = order.filter((id): id is ToolbarItemId =>
+						(TOOLBAR_ITEMS as readonly string[]).includes(id),
+					);
+				} else if (tm.writingModes.current(target) === mode) {
+					toolbar.actionsByMode[mode] = order;
+				} else {
+					return;
+				}
+				tm.saveSettings().catch(reportSaveFailure);
+			},
+			reportDock: (event, held) => {
+				if (alive()) {
+					entry.held = held;
+					this.dockEvent(entry, event);
+				}
+			},
+			runOptional: (id) => {
+				if (usable()) {
+					this.optional[id]?.run(target);
+				}
+			},
+			selectMode: (mode) => {
+				if (usable()) {
+					tm.writingModes.select(target, mode);
+					this.schedule(entry);
+					view.focus();
+				}
+			},
+			togglePin: () => {
+				if (alive()) {
+					this.togglePin();
+				}
+			},
+		};
 	}
-	private isMainWindowDocument(doc: Document): boolean {
-		return this.tm.plugin.app.workspace.containerEl.ownerDocument === doc;
+	private execute(entry: EditorEntry, action: ToolbarAction, target: ToolbarTarget): void {
+		Promise.resolve(executeToolbarAction(target, action))
+			.then((issue) => {
+				if (issue) {
+					new Notice(issue);
+				} else {
+					entry.view.focus();
+				}
+			})
+			.catch((error: unknown) => {
+				console.error("Unisastra: toolbar action failed.", error);
+			});
 	}
+	private dropSurface(entry: EditorEntry, kind: SurfaceKind): void {
+		const live = entry.surfaces.get(kind);
+		if (!live) {
+			return;
+		}
+		// Callbacks die first: removing focused DOM fires events synchronously.
+		live.alive = false;
+		entry.surfaces.delete(kind);
+		if (kind === "dock") {
+			entry.held = false;
+		}
+		live.surface.destroy();
+	}
+	private dropSurfaces(entry: EditorEntry): void {
+		this.dropSurface(entry, "selection");
+		this.dropSurface(entry, "dock");
+	}
+
 	private ensureStatusBarEl(): HTMLElement {
 		if (!this.statusBarEl) {
 			this.statusBarEl = this.tm.plugin.addStatusBarItem();
@@ -417,11 +593,15 @@ export class ToolbarController {
 		}
 		return this.statusBarEl;
 	}
-	private updateStatusBarHud(doc: Document, shouldShow: boolean): void {
-		if (!this.isMainWindowDocument(doc)) {
+	/** The main window's HUD follows its active editor, whichever surfaces are on. */
+	private updateStatusBarHud(): void {
+		if (this.disposed) {
 			return;
 		}
-		if (!shouldShow) {
+		const doc = this.mainDocument;
+		const view = this.active.get(doc);
+		const target = view && this.enabled ? this.tm.writingModeContext.capture(view) : null;
+		if (!(view && target && this.available(target) && this.editable(view))) {
 			this.statusBarEl?.hide();
 			return;
 		}
@@ -470,31 +650,27 @@ export class ToolbarController {
 		el.show();
 	}
 	private closeWindow(doc: Document): void {
-		const frame = this.frames.get(doc);
-		if (frame !== undefined) {
-			doc.defaultView?.cancelAnimationFrame(frame);
-		}
-		this.frames.delete(doc);
-		this.surfaces.get(doc)?.destroy();
-		this.surfaces.delete(doc);
-		this.dockVisible.delete(doc);
-		this.fileElapsed.delete(doc);
-		this.active.delete(doc);
-		for (const view of this.editors) {
-			if (view.dom.ownerDocument === doc) {
-				this.editors.delete(view);
+		for (const entry of [...this.editors.values()]) {
+			if (entry.doc === doc) {
+				this.detach(entry.view);
 			}
 		}
+		this.cancelFrame(doc);
+		this.fileElapsed.delete(doc);
+		this.active.delete(doc);
 	}
 	destroy(): void {
 		this.disposed = true;
-		for (const doc of new Set([...this.frames.keys(), ...this.surfaces.keys()])) {
-			this.closeWindow(doc);
+		for (const entry of this.editors.values()) {
+			this.dropSurfaces(entry);
+		}
+		for (const doc of [...this.frames.keys()]) {
+			this.cancelFrame(doc);
 		}
 		this.editors.clear();
+		this.dirty.clear();
 		this.active.clear();
 		this.fileElapsed.clear();
-		this.dockVisible.clear();
 		this.session = STOPPED_ELAPSED;
 		this.stopTick();
 		this.statusBarEl?.remove();

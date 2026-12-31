@@ -58,10 +58,10 @@
 }
 
 @mixin apply-dim($focus-condition, $mode, $highlight-list-parent, $line-condition, $dim-table-as-one) {
-	&:not(.unisastra-dim-unfocused-pause-while-scrolling, .unisastra-dim-unfocused-pause-while-selecting) .cm-editor#{$focus-condition}:not(.unisastra-first-open),
-	&.unisastra-dim-unfocused-pause-while-scrolling:not(.unisastra-dim-unfocused-pause-while-selecting) .cm-editor#{$focus-condition}:not(.unisastra-scroll, .unisastra-first-open),
-	&.unisastra-dim-unfocused-pause-while-selecting:not(.unisastra-dim-unfocused-pause-while-scrolling) .cm-editor#{$focus-condition}:not(.unisastra-select, .unisastra-first-open),
-	&.unisastra-dim-unfocused-pause-while-scrolling.unisastra-dim-unfocused-pause-while-selecting .cm-editor#{$focus-condition}:not(.unisastra-scroll, .unisastra-select, .unisastra-first-open) {
+	&:not(.unisastra-dim-unfocused-pause-while-scrolling, .unisastra-dim-unfocused-pause-while-selecting) :is(body.unisastra-dim-unfocused .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-dim-unfocused)#{$focus-condition}:not(.unisastra-first-open),
+	&.unisastra-dim-unfocused-pause-while-scrolling:not(.unisastra-dim-unfocused-pause-while-selecting) :is(body.unisastra-dim-unfocused .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-dim-unfocused)#{$focus-condition}:not(.unisastra-scroll, .unisastra-first-open),
+	&.unisastra-dim-unfocused-pause-while-selecting:not(.unisastra-dim-unfocused-pause-while-scrolling) :is(body.unisastra-dim-unfocused .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-dim-unfocused)#{$focus-condition}:not(.unisastra-select, .unisastra-first-open),
+	&.unisastra-dim-unfocused-pause-while-scrolling.unisastra-dim-unfocused-pause-while-selecting :is(body.unisastra-dim-unfocused .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-dim-unfocused)#{$focus-condition}:not(.unisastra-scroll, .unisastra-select, .unisastra-first-open) {
 		@if $highlight-list-parent {
 			@include dim-highlight-list-parent.dim-highlight-list-parent;
 		}
@@ -94,7 +94,7 @@
 			}
 
 			@if $behavior == 'dim-all' {
-				.cm-editor:not(.cm-focused) {
+				:is(body.unisastra-dim-unfocused .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-dim-unfocused):not(.cm-focused) {
 					@include apply-dim-callout;
 
 					@if $mode == 'paragraphs' {
@@ -123,7 +123,7 @@ $bahaviors: 'dim', 'dim-none', 'dim-all';
 	}
 }
 
-body.unisastra-dim-unfocused {
+body {
 	&:not(.unisastra-dim-highlight-list-parent) {
 		&:not(.unisastra-dim-table-as-one) {
 			@include dim-unfocused(false, false);

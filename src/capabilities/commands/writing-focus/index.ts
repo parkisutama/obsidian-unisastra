@@ -17,13 +17,8 @@ export class WritingFocusCommand extends ToggleCommand {
 
 	private readonly writingFocus = new WritingFocus(this.tm);
 
-	setWritingFocusEnabled(isEnabled: boolean): void {
-		if (isEnabled) {
-			this.writingFocus.enableFocusMode();
-			return;
-		}
-
-		this.writingFocus.disableFocusMode();
+	dispose(): void {
+		this.writingFocus.dispose();
 	}
 
 	protected override onCommand(): void {

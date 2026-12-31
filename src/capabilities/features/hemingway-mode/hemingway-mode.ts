@@ -9,6 +9,8 @@
 // class, while this blocks the relevant keydown events directly.
 
 import { FeatureToggle } from "@/capabilities/base/feature-toggle";
+import type { WritingModeTarget } from "../writing-modes/context";
+import { effectiveSettings } from "../writing-modes/effects";
 
 export default class HemingwayMode extends FeatureToggle {
 	readonly settingKey = "hemingwayMode.isHemingwayModeEnabled" as const;
@@ -18,9 +20,7 @@ export default class HemingwayMode extends FeatureToggle {
 		"Prevents editing previously written text. Blocks navigation keys (arrows, Home, End, Page Up/Down), Delete key, and undo operations to enforce forward-only writing.";
 
 	private statusBarItem: HTMLElement | null = null;
-	private keyboardDocument: Document | null = null;
-	private readonly onWindowUnload = () => this.unregisterKeyboardHandler();
-
+	private readonly handlers = new Map<WritingModeTarget, (event: KeyboardEvent) => void>();
 	override load() {
 		super.load();
 		this.statusBarItem = this.tm.plugin.addStatusBarItem();
@@ -30,13 +30,13 @@ export default class HemingwayMode extends FeatureToggle {
 
 	override enable() {
 		super.enable();
-		this.registerKeyboardHandler();
+
 		this.updateStatusBar();
 	}
 
 	override disable() {
 		super.disable();
-		this.unregisterKeyboardHandler();
+
 		this.updateStatusBar();
 	}
 
@@ -45,7 +45,9 @@ export default class HemingwayMode extends FeatureToggle {
 			return;
 		}
 
-		const isEnabled = this.getSettingValue() as boolean;
+		const active = this.tm.writingModeContext.captureActive();
+		const isEnabled =
+			active && effectiveSettings(this.tm, active.cm).hemingwayMode.isHemingwayModeEnabled;
 		const showStatusBar = this.tm.settings.hemingwayMode.isShowHemingwayModeStatusBarEnabled;
 		const statusBarText = this.tm.settings.hemingwayMode.hemingwayModeStatusBarText;
 
@@ -58,11 +60,33 @@ export default class HemingwayMode extends FeatureToggle {
 	}
 
 	updateStatusBarText() {
+		const targets = new Set(this.tm.writingModeContext.targets());
+		for (const [target, handler] of this.handlers) {
+			if (targets.has(target)) continue;
+			target.cm.contentDOM.removeEventListener("keydown", handler, true);
+			this.handlers.delete(target);
+		}
+		for (const target of targets) {
+			if (this.handlers.has(target)) continue;
+			const handler = (event: KeyboardEvent) => {
+				if (this.tm.writingModeContext.validate(target)) {
+					this.keyboardHandler(
+						event,
+						effectiveSettings(this.tm, target.cm).hemingwayMode.isHemingwayModeEnabled,
+					);
+				}
+			};
+			target.cm.contentDOM.addEventListener("keydown", handler, true);
+			this.handlers.set(target, handler);
+		}
 		this.updateStatusBar();
 	}
 
-	private readonly keyboardHandler = (event: KeyboardEvent) => {
-		if (!this.getSettingValue()) {
+	private readonly keyboardHandler = (
+		event: KeyboardEvent,
+		enabled: boolean = Boolean(this.getSettingValue()),
+	) => {
+		if (!enabled) {
 			return;
 		}
 
@@ -91,24 +115,9 @@ export default class HemingwayMode extends FeatureToggle {
 		}
 	};
 
-	private registerKeyboardHandler() {
-		const doc = window.activeDocument;
-		if (this.keyboardDocument === doc) {
-			return;
-		}
-		this.unregisterKeyboardHandler();
-		this.keyboardDocument = doc;
-		doc.defaultView?.addEventListener("unload", this.onWindowUnload);
-		doc.addEventListener("keydown", this.keyboardHandler, {
-			capture: true,
-		});
-	}
-
-	private unregisterKeyboardHandler() {
-		this.keyboardDocument?.defaultView?.removeEventListener("unload", this.onWindowUnload);
-		this.keyboardDocument?.removeEventListener("keydown", this.keyboardHandler, {
-			capture: true,
-		});
-		this.keyboardDocument = null;
+	dispose() {
+		for (const [target, handler] of this.handlers)
+			target.cm.contentDOM.removeEventListener("keydown", handler, true);
+		this.handlers.clear();
 	}
 }

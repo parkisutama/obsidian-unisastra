@@ -32,13 +32,14 @@ ditinjau manual; repo belum memiliki test khusus dependency direction atau cycle
 | `src/lib.ts` | Composition and coordination of settings, features, editor integration |
 | `src/capabilities/base/` | Command, feature, toggle, and loadable abstractions |
 | `src/capabilities/features/` | Feature configuration and activation |
-| `src/capabilities/features/toolbar/` | Toolbar settings, actions/executor (shared by UI and commands), CM6 controller, elapsed/HUD models |
+| `src/capabilities/features/toolbar/` | Toolbar settings, actions/executor (shared by UI and commands), per-editor controller, surface contract (`surface.ts`), elapsed/HUD models |
+| `src/capabilities/features/writing-modes/` | Editor binding (`context.ts`), per-leaf sessions, local CM6 effects, saved note preferences, mode list |
 | `src/capabilities/features/callouts/` | Callout catalog, settings, lossless Markdown edit/conversion, runtime style generation, theme discovery model |
 | `src/capabilities/commands/` | Editor commands, outline navigation, and toolbar-action command-palette parity (`toolbar-actions.ts`) |
 | `src/capabilities/settings.ts` | Persisted settings model and defaults |
 | `src/cm6/` | CodeMirror editor transactions, decorations, and outliner state |
 | `src/components/` | Obsidian settings and outline view |
-| `src/components/floaty-toolbar/` | Floating/dock toolbar DOM (buttons, dropdowns, HUD, long-press reorder gesture) — not unit-tested beyond pure helpers, since Vitest here runs with `environment: "node"` |
+| `src/components/floaty-toolbar/` | Dock and selection toolbar DOM (buttons, menus, mode picker, long-press reorder). Tested through `tests/fixtures/toolbar-dom.ts`; layout needs a browser or Obsidian |
 | `src/components/callout-*.ts` | Callout manager settings-tab UI, style editor/preview, discovery UI, compact expand/collapse |
 | `src/gfm-anchor/` | Anchor resolution, navigation, preview, and hover integration |
 | `src/styles/` | Editor and UI SCSS, compiled into styles.css |
@@ -61,7 +62,14 @@ Destroy disconnects/cancels them and queued measurement callbacks check disposal
 MonoNote owns cancellable delayed work; Hemingway retains its registered document.
 `FeatureToggle.applyValue` applies state without persistence for preset recipes;
 the existing UI/command caller persists the completed recipe once.
-Toolbar owns per-document frames and uses a HUD signature to skip unchanged DOM.
+Toolbar owns one frame per document and uses a HUD signature to skip unchanged DOM.
+Each EditorView has its own dock and selection toolbar. A `WritingModeTarget` from
+`writing-modes/context.ts` binds them to a leaf, view, file and generation. Dropping a
+surface invalidates its host first, then removes menus, listeners and DOM. A toolbar
+target also pins the document and range at capture time, so late callbacks make no edit.
+The toolbar does not import Journaling; composition supplies optional actions through
+`setOptionalActions`. See [ADR-009](decisions/ADR-009-editor-scoped-writing-modes.md)
+and [ADR-010](decisions/ADR-010-dual-toolbar.md).
 GFM owns its content observer, metadata events and owner-window frame, suspending
 observation around its own writes. Outline owns one committed render Component
 and at most one pending Component; generation checks prevent stale async output.

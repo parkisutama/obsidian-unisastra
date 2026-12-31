@@ -91,6 +91,14 @@ describe("settings defaults and migrations", () => {
 		const migrated = await applyStartupMigrations(
 			{
 				general: { ...DEFAULT_SETTINGS.general },
+				restoreCursorPosition: {
+					isRestoreCursorPositionEnabled: true,
+					cursorPositions: { "Draft.md": { ch: 4, line: 2 } },
+				},
+				typewriter: {
+					...DEFAULT_SETTINGS.typewriter,
+					isTypewriterScrollEnabled: false,
+				},
 				writingMode: {
 					activeMode: "normal",
 					presets: {
@@ -106,7 +114,58 @@ describe("settings defaults and migrations", () => {
 		expect(migrated.writingMode.presets.writing.hemingwayMode).toBe(true);
 		expect(migrated.writingMode.presets.writing.typewriter).toBe(true);
 		expect(migrated.writingMode.activeMode).toBe("normal");
+		expect(migrated.typewriter.isTypewriterScrollEnabled).toBe(false);
+		expect(migrated.restoreCursorPosition.cursorPositions).toEqual({
+			"Draft.md": { ch: 4, line: 2 },
+		});
+		expect(migrated.writingMode.rememberNotes).toBe(false);
+		expect(migrated.writingMode.noteModes).toEqual({});
 	});
+
+	it.each([true, false])(
+		"retains valid note preferences with rememberNotes %s",
+		async (rememberNotes) => {
+			const noteModes = {
+				"Drafts/Chapter 1.md": "idea",
+				"Drafts/Chapter 2.md": "none",
+				"Unknown.md": "unknown",
+				"Broken.md": true,
+				"": "writing",
+				"/Absolute.md": "writing",
+				"Drafts/../Relative.md": "writing",
+				"Drafts//Nested.md": "writing",
+				"Drafts\\Backslash.md": "writing",
+				["__proto__"]: "writing",
+			};
+			const settings = await applyStartupMigrations(
+				{ general: {}, writingMode: { rememberNotes, noteModes } } as never,
+				createVault(),
+				"plugins/unisastra",
+			);
+
+			expect(settings.writingMode.rememberNotes).toBe(rememberNotes);
+			expect(settings.writingMode.noteModes).toEqual({
+				"Drafts/Chapter 1.md": "idea",
+				"Drafts/Chapter 2.md": "none",
+			});
+			settings.writingMode.noteModes["Drafts/Chapter 1.md"] = "editing";
+			expect(noteModes["Drafts/Chapter 1.md"]).toBe("idea");
+		},
+	);
+
+	it.each([null, [], "Draft.md"])(
+		"defaults malformed note preferences from %j",
+		async (noteModes) => {
+			const settings = await applyStartupMigrations(
+				{ general: {}, writingMode: { rememberNotes: "true", noteModes } } as never,
+				createVault(),
+				"plugins/unisastra",
+			);
+
+			expect(settings.writingMode.rememberNotes).toBe(false);
+			expect(settings.writingMode.noteModes).toEqual({});
+		},
+	);
 	it("adds opt-in toolbar defaults without sharing mutable values", async () => {
 		const oldSettings = { general: { ...DEFAULT_SETTINGS.general } };
 		const first = await applyStartupMigrations(oldSettings, createVault(), "plugins/unisastra");
@@ -118,6 +177,146 @@ describe("settings defaults and migrations", () => {
 		expect(second.toolbar.buttonOrder[0]).toBe("bold");
 		expect(second.toolbar.timers.sessionPrefix).toBe("Sesi:");
 	});
+
+	it.each([
+		["disabled", false, "dock", true, false, false, "dock"],
+		["floating", true, "floating", false, false, true, "floating"],
+		["dock auto-hide", true, "dock", false, true, false, "dock"],
+		["dock persistent", true, "floating", true, true, false, "dock"],
+	])(
+		"migrates the %s toolbar profile",
+		async (_label, enabled, mode, dockAlwaysVisible, dockEnabled, selectionEnabled, projectedMode) => {
+			const settings = await applyStartupMigrations(
+				{
+					general: { ...DEFAULT_SETTINGS.general },
+					toolbar: {
+						enabled,
+						mode,
+						dockAlwaysVisible,
+						buttonOrder: ["link", "italic", "link"],
+						smartUrl: true,
+						timers: {
+							sessionVisible: false,
+							fileVisible: true,
+							sessionPrefix: "Draft:",
+							filePrefix: "Note:",
+							updateIntervalSeconds: 12,
+						},
+					},
+				} as never,
+				createVault(),
+				"plugins/unisastra",
+			);
+
+			expect(settings.toolbar).toMatchObject({
+				dockEnabled,
+				selectionEnabled,
+				enabled,
+				mode: projectedMode,
+				dockAlwaysVisible,
+				dockStyle: "panel",
+				smartUrl: true,
+				timers: {
+					sessionVisible: false,
+					fileVisible: true,
+					sessionPrefix: "Draft:",
+					filePrefix: "Note:",
+					updateIntervalSeconds: 12,
+				},
+			});
+			expect(settings.toolbar.buttonOrder).toEqual([
+				"link",
+				"italic",
+				"bold",
+				"strikethrough",
+				"code",
+				"highlight",
+				"heading",
+				"callout",
+			]);
+			for (const mode of ["none", "normal", "idea", "writing", "editing", "journaling"] as const) {
+				expect(settings.toolbar.actionsByMode[mode]).toEqual(settings.toolbar.buttonOrder);
+			}
+			settings.toolbar.actionsByMode.none.pop();
+			expect(settings.toolbar.actionsByMode.normal).toEqual(settings.toolbar.buttonOrder);
+		},
+	);
+
+	it.each([
+		[{ enabled: true, mode: "floating", selectionEnabled: false }, false, false, "floating"],
+		[{ enabled: true, mode: "dock", dockEnabled: false }, false, false, "dock"],
+		[{ enabled: true, mode: "dock", selectionEnabled: true }, true, true, "dock"],
+		[{ enabled: true, mode: "floating", dockEnabled: true }, true, true, "dock"],
+		[{ enabled: false, mode: "dock", selectionEnabled: true }, false, true, "floating"],
+		[{ enabled: false, mode: "floating", dockEnabled: true }, true, false, "dock"],
+		[
+			{
+				enabled: true,
+				mode: "floating",
+				dockAlwaysVisible: true,
+				dockEnabled: false,
+				selectionEnabled: false,
+			},
+			false,
+			false,
+			"floating",
+		],
+	])(
+		"keeps partial flags and action lists stable across two load/save cycles for %j",
+		async (flags, dockEnabled, selectionEnabled, mode) => {
+			const loaded = await applyStartupMigrations(
+				{
+					general: { ...DEFAULT_SETTINGS.general },
+					toolbar: {
+						...flags,
+						dockStyle: "unibody",
+						buttonOrder: ["highlight"],
+						actionsByMode: {
+							none: [],
+							writing: ["italic", "italic", "unrecognized"],
+							editing: "bold",
+							journaling: [
+								"new-journal-entry",
+								"set-journal-duration",
+								"open-journal-today",
+								"extract-journal-entry",
+							],
+						},
+					},
+				} as never,
+				createVault(),
+				"plugins/unisastra",
+			);
+
+			expect(loaded.toolbar).toMatchObject({
+				dockEnabled,
+				selectionEnabled,
+				enabled: dockEnabled || selectionEnabled,
+				mode,
+				dockStyle: "unibody",
+				actionsByMode: {
+					none: [],
+					writing: ["italic"],
+					editing: loaded.toolbar.buttonOrder,
+					journaling: [
+						"new-journal-entry",
+						"set-journal-duration",
+						"open-journal-today",
+						"extract-journal-entry",
+					],
+				},
+			});
+			let reloaded = loaded;
+			for (let cycle = 0; cycle < 2; cycle += 1) {
+				reloaded = await applyStartupMigrations(
+					JSON.parse(JSON.stringify(reloaded)),
+					createVault(),
+					"plugins/unisastra",
+				);
+				expect(reloaded.toolbar).toEqual(loaded.toolbar);
+			}
+		},
+	);
 
 	it("adds opt-in callout defaults through the same startup migration path", async () => {
 		const oldSettings = { general: { ...DEFAULT_SETTINGS.general } };
@@ -209,6 +408,8 @@ describe("settings defaults and migrations", () => {
 		expect(migrated.restoreCursorPosition.cursorPositions).toEqual({
 			"Draft.md": { ch: 4, line: 2 },
 		});
+		expect(migrated.writingMode.rememberNotes).toBe(false);
+		expect(migrated.writingMode.noteModes).toEqual({});
 		expect(migrated.showWhitespace).toEqual(DEFAULT_SETTINGS.showWhitespace);
 		expect(migrated.compatibility).toEqual(DEFAULT_SETTINGS.compatibility);
 	});
@@ -341,6 +542,7 @@ describe("settings defaults and migrations", () => {
 		migrated.foldPersist.foldState["note.md"] = { block: true };
 		migrated.writingMode.presets.idea.writingFocus =
 			!migrated.writingMode.presets.idea.writingFocus;
+		migrated.writingMode.noteModes["note.md"] = "idea";
 
 		expect(DEFAULT_SETTINGS).toEqual(snapshot);
 		const reloaded = await applyStartupMigrations(
@@ -349,6 +551,7 @@ describe("settings defaults and migrations", () => {
 			"plugins/unisastra",
 		);
 		expect(reloaded.foldPersist.foldState).toEqual({});
+		expect(reloaded.writingMode.noteModes).toEqual({});
 	});
 
 	it("never writes into DEFAULT_SETTINGS when migrating the legacy format", async () => {
@@ -358,6 +561,7 @@ describe("settings defaults and migrations", () => {
 		migrated.foldPersist.foldState["note.md"] = { block: true };
 		migrated.writingMode.presets.idea.writingFocus =
 			!migrated.writingMode.presets.idea.writingFocus;
+		migrated.writingMode.noteModes["note.md"] = "idea";
 
 		expect(DEFAULT_SETTINGS).toEqual(snapshot);
 	});

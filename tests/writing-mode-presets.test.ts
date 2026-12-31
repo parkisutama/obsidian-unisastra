@@ -65,7 +65,9 @@ describe("writing mode recipe details", () => {
 		};
 		const feature = new WritingModePresetConfig(tm as never);
 		const rows = render(feature, "idea");
-		expect(rows).toHaveLength(9);
+		expect(rows).toHaveLength(8);
+		expect(rows.some((row) => row.name === "Writing Focus")).toBe(false);
+		expect(tm.settings.writingMode.presets.idea.writingFocus).toBe(true);
 		expect(rows[0].name).toBe("Idea mode");
 		rows.find((row) => row.name === "Outliner")?.change?.(false);
 		expect(tm.settings.writingMode.presets.idea.outliner).toBe(false);

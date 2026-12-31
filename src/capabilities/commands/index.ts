@@ -3,6 +3,7 @@
 // Copyright (c) 2023-2026 Davis Riedel
 // Modifications Copyright (C) 2025-2026 Parkis Utama
 
+import { WRITING_MODES } from "@/capabilities/features/writing-modes/modes";
 import type UnisastraCore from "@/lib";
 import type { AbstractCommand } from "../base/abstract-command";
 import { CopyBlockEmbed } from "./copy-block-embed";
@@ -20,7 +21,7 @@ import { OutlineFilterTasks } from "./outline-filter-tasks";
 import { OutlinerFocus } from "./outliner-focus";
 import { OutlinerUnfocus } from "./outliner-unfocus";
 import { RevealActiveOutlineNode } from "./reveal-active-outline-node";
-import SetWritingModeCommand, { WRITING_MODES } from "./set-writing-mode";
+import SetWritingModeCommand from "./set-writing-mode";
 import { ToggleDimming } from "./toggle-dimming";
 import { ToggleHemingwayMode } from "./toggle-hemingway-mode";
 import { TogglePlugin } from "./toggle-plugin";
