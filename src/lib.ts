@@ -42,6 +42,7 @@ import {
 	type ExternalDailySources,
 	SOURCE_NAMES,
 } from "./capabilities/features/journaling/activation";
+import { coreSource } from "./capabilities/features/journaling/core";
 import type { DailySource } from "./capabilities/features/journaling/resolve";
 import type RestoreCursorPosition from "./capabilities/features/restore-cursor-position/restore-cursor-position";
 import { ToolbarController } from "./capabilities/features/toolbar/controller";
@@ -62,13 +63,11 @@ import {
 } from "./capabilities/settings";
 import { PluginSettingsWriter } from "./settings-writer";
 
-// COORDINATOR SWAP POINT: replace both placeholders with coreSource(app) and
-// navigatorSource(app), then delete unavailableSource.
-function externalDailySources(_app: Plugin["app"]): ExternalDailySources {
-	return { core: unavailableSource("core"), navigator: unavailableSource("navigator") };
+function externalDailySources(app: Plugin["app"]): ExternalDailySources {
+	return { core: coreSource(app), navigator: unavailableSource("navigator") };
 }
 
-function unavailableSource(id: "core" | "navigator"): DailySource {
+function unavailableSource(id: "navigator"): DailySource {
 	const reason = `${SOURCE_NAMES[id]} is not supported yet. Use Custom instead`;
 	const fail = (): never => {
 		throw new Error(reason);
