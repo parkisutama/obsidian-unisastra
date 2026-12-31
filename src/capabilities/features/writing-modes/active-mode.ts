@@ -4,6 +4,7 @@
 import { Notice, type Setting, type SettingGroup } from "obsidian";
 import { Feature } from "@/capabilities/base/feature";
 import type { WritingMode } from "@/capabilities/settings";
+import { WRITING_MODES } from "./modes";
 
 export default class WritingModeActive extends Feature {
 	readonly settingKey = "writingMode.activeMode" as const;
@@ -22,12 +23,10 @@ export default class WritingModeActive extends Feature {
 				)
 				.setClass("unisastra-setting")
 				.addDropdown((dropdown) => {
+					for (const { mode, label } of WRITING_MODES) {
+						dropdown.addOption(mode, label);
+					}
 					dropdown
-						.addOption("none", "Manual")
-						.addOption("idea", "Idea")
-						.addOption("writing", "Writing")
-						.addOption("editing", "Editing")
-						.addOption("normal", "Normal")
 						.setValue(currentMode)
 						.setDisabled(!target)
 						.onChange((newValue) => {

@@ -1,21 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Parkis Utama
 
+import { history, undoDepth } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { expect, it, vi } from "vitest";
 import SetWritingModeCommand from "@/capabilities/commands/set-writing-mode";
 import { ToggleHemingwayMode } from "@/capabilities/commands/toggle-hemingway-mode";
 import { ToggleTypewriterAndDimming } from "@/capabilities/commands/toggle-typewriter-and-dimming";
+import WritingModeActive from "@/capabilities/features/writing-modes/active-mode";
 import {
 	dispatchMode,
 	effectiveSettings,
 	refreshModeClasses,
 	writingModeEffects,
 } from "@/capabilities/features/writing-modes/effects";
+import { WritingModeSessions } from "@/capabilities/features/writing-modes/sessions";
 import { DEFAULT_SETTINGS } from "@/capabilities/settings";
 import { createOutlinerExtension } from "@/cm6/outliner";
 import { getEditorDom, getScrollDom, getSizerDom } from "@/cm6/selectors";
+
+vi.mock("obsidian", async (load) => ({
+	...(await load<object>()),
+	Notice: class {},
+	Platform: {},
+}));
 
 it("WM-01/02 applies both Line Width flags in one local transaction without mutating recipes or selection", () => {
 	const settings = structuredClone(DEFAULT_SETTINGS);
@@ -183,4 +192,114 @@ it("WM-01 refreshes local classes after opt-out or deactivation, and only then",
 	settings.general.isPluginActivated = true;
 	refresh();
 	expect(classes()).toEqual(applied);
+});
+
+it.each(["none", "normal"] as const)(
+	"JM-01 enters Journaling in one editor and leaves through %s without touching text or the other",
+	(exit) => {
+		const settings = structuredClone(DEFAULT_SETTINGS);
+		const addCommand = vi.fn();
+		const tm = {
+			settings,
+			plugin: { addCommand, app: { metadataCache: { getFileCache: () => ({}) } } },
+			toolbar: { platformAllowed: () => true },
+			writingModeContext: { validate: () => true, captureActive: () => a },
+			writingModes: undefined as unknown as WritingModeSessions,
+		};
+		const file = { path: "Daily/2026-12-31.md" };
+		function editor() {
+			const cm = {
+				state: EditorState.create({
+					doc: "- 08:15 draft",
+					extensions: [
+						history(),
+						writingModeEffects,
+						createOutlinerExtension(settings.outliner, vi.fn()),
+					],
+				}),
+				dispatch: vi.fn((spec: Parameters<EditorState["update"]>[0]) => {
+					cm.state = cm.state.update(spec).state;
+				}),
+			};
+			// One typed edit, so there is an undo step and a selection to lose.
+			cm.state = cm.state.update({
+				changes: { from: 13, insert: "!" },
+				selection: { anchor: 2, head: 7 },
+			}).state;
+			return { leaf: {}, file, cm };
+		}
+		const a = editor(),
+			b = editor();
+		tm.writingModes = new WritingModeSessions(
+			() => settings,
+			() => true,
+			(target, preset) => dispatchMode(tm as never, target, preset),
+		);
+		const snapshot = ({ cm }: typeof a) => ({
+			doc: cm.state.doc.toString(),
+			selection: cm.state.selection.toJSON(),
+			undo: undoDepth(cm.state),
+		});
+		const before = { a: snapshot(a), b: snapshot(b) };
+		const otherState = b.cm.state;
+		const run = (mode: "journaling" | "none" | "normal") => {
+			new SetWritingModeCommand(tm as never, mode, mode).load();
+			addCommand.mock.lastCall?.[0].checkCallback(false);
+		};
+
+		run("journaling");
+		const local = () => effectiveSettings(tm as never, a.cm as never);
+		expect(local().outliner.isOutlinerEnabled).toBe(true);
+		expect(local().currentLine.isHighlightCurrentLineEnabled).toBe(true);
+		run(exit);
+		// Manual keeps the effects in force; Normal replaces them.
+		expect(local().currentLine.isHighlightCurrentLineEnabled).toBe(exit === "none");
+
+		expect({ a: snapshot(a), b: snapshot(b) }).toEqual(before);
+		expect(b.cm.state).toBe(otherState);
+		expect(effectiveSettings(tm as never, b.cm as never)).toBe(settings);
+		expect(settings.writingMode.activeMode).toBe("none");
+	},
+);
+
+it("JM-01 offers every writing mode in the Active writing mode dropdown", () => {
+	const options: [string, string][] = [];
+	const dropdown = {
+		addOption: (value: string, label: string) => {
+			options.push([value, label]);
+			return dropdown;
+		},
+		setValue: () => dropdown,
+		setDisabled: () => dropdown,
+		onChange: () => dropdown,
+	};
+	const toggle = { setValue: () => toggle, onChange: () => toggle };
+	const setting = {
+		setName: () => setting,
+		setDesc: () => setting,
+		setClass: () => setting,
+		addDropdown: (build: (d: typeof dropdown) => void) => {
+			build(dropdown);
+			return setting;
+		},
+		addToggle: (build: (t: typeof toggle) => void) => {
+			build(toggle);
+			return setting;
+		},
+	};
+	const tm = {
+		settings: structuredClone(DEFAULT_SETTINGS),
+		writingModeContext: { captureActive: () => null },
+	};
+	new WritingModeActive(tm as never).registerSetting({
+		addSetting: (build: (s: typeof setting) => void) => build(setting),
+	} as never);
+	expect(options).toEqual([
+		["idea", "Idea"],
+		["writing", "Writing"],
+		["editing", "Editing"],
+		["normal", "Normal"],
+		["journaling", "Journaling"],
+		["none", "Manual"],
+	]);
 });

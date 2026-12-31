@@ -38,7 +38,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | ID | Status | Bukti |
 | --- | --- | --- |
 | JM-T01 | passed | Dikerjakan Claude Sonnet. `settings.test.ts`: data lama mendapat preset tanpa mengubah resep lama, dua siklus muat dan simpan, nilai rusak kembali ke default per field. Deteksi mati dan sumber Custom secara default. |
-| JM-T02 | pending | — |
+| JM-T02 | passed | Dikerjakan Claude Sonnet. `writing-mode-active.test.ts`: masuk lewat command, keluar lewat Manual dan Normal, editor lain serta teks, seleksi dan undo identik. Dropdown memakai daftar yang sama dengan dock, jadi Manual pindah ke urutan terakhir. JM-A4 native belum diuji. |
 | JM-T03 | pending | — |
 | JM-T04 | pending | — |
 | JM-T05 | pending | — |
