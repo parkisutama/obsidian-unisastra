@@ -5,9 +5,12 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { expect, it, vi } from "vitest";
 import SetWritingModeCommand from "@/capabilities/commands/set-writing-mode";
+import { ToggleHemingwayMode } from "@/capabilities/commands/toggle-hemingway-mode";
+import { ToggleTypewriterAndDimming } from "@/capabilities/commands/toggle-typewriter-and-dimming";
 import {
 	dispatchMode,
 	effectiveSettings,
+	refreshModeClasses,
 	writingModeEffects,
 } from "@/capabilities/features/writing-modes/effects";
 import { DEFAULT_SETTINGS } from "@/capabilities/settings";
@@ -84,4 +87,99 @@ it("WM-01/07 keeps legacy commands inert without an eligible active editor", () 
 	command.callback();
 	expect(select).not.toHaveBeenCalled();
 	expect(saveSettings).not.toHaveBeenCalled();
+});
+
+it("WM-07 toggle commands change the active editor's recipe, or the setting when it has none", () => {
+	const addCommand = vi.fn();
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	const target = {};
+	let effects: Record<string, boolean> | null = { ...settings.writingMode.presets.idea };
+	const feature = (key: string) => ({
+		getSettingKey: () => key,
+		getSettingValue: () => false,
+		toggle: vi.fn(),
+	});
+	const hemingway = feature("hemingwayMode.isHemingwayModeEnabled");
+	const typewriter = feature("typewriter.isTypewriterScrollEnabled");
+	const dimming = feature("dimming.isDimUnfocusedEnabled");
+	const tm = {
+		features: {
+			dimming: { "dimming.isDimUnfocusedEnabled": dimming },
+			hemingwayMode: { "hemingwayMode.isHemingwayModeEnabled": hemingway },
+			typewriter: { "typewriter.isTypewriterScrollEnabled": typewriter },
+		},
+		plugin: { addCommand },
+		settings,
+		writingModeContext: { captureActive: () => target },
+		writingModes: {
+			effects: () => effects,
+			setEffect: (_target: unknown, key: string, value: boolean | null) => {
+				if (!effects) return false;
+				effects = { ...effects, [key]: value ?? !effects[key] };
+				return true;
+			},
+		},
+	};
+	new ToggleHemingwayMode(tm as never).load();
+	new ToggleTypewriterAndDimming(tm as never).load();
+	const run = (id: string) =>
+		addCommand.mock.calls
+			.map(([command]) => command)
+			.find((c) => c.id === id)
+			.callback();
+	run("hemingway-mode-toggle");
+	expect(effects).toMatchObject({ hemingwayMode: false });
+	run("hemingway-mode-enable");
+	expect(effects).toMatchObject({ hemingwayMode: true });
+	const both = "typewriter-scrolling-and-paragraph-dimming-toggle";
+	run(both);
+	expect(effects).toMatchObject({ typewriter: true, dimming: true });
+	run(both);
+	expect(effects).toMatchObject({ typewriter: false, dimming: false });
+	for (const { toggle } of [hemingway, typewriter, dimming]) expect(toggle).not.toHaveBeenCalled();
+	effects = null;
+	run("hemingway-mode-toggle");
+	expect(hemingway.toggle).toHaveBeenCalledWith(null);
+	run(both);
+	expect(typewriter.toggle).toHaveBeenCalledWith(true);
+	expect(dimming.toggle).toHaveBeenCalledWith(true);
+});
+
+it("WM-01 refreshes local classes after opt-out or deactivation, and only then", () => {
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	let frontmatter: Record<string, unknown> | undefined;
+	const tm = {
+		settings,
+		plugin: { app: { metadataCache: { getFileCache: () => ({ frontmatter }) } } },
+		writingModeContext: { validate: () => true },
+	};
+	const cm = {
+		state: EditorState.create({ extensions: [writingModeEffects] }),
+		dispatch: vi.fn((spec: Parameters<EditorState["update"]>[0]) => {
+			cm.state = cm.state.update(spec).state;
+		}),
+	};
+	const target = { cm } as never;
+	const classes = () => cm.state.facet(EditorView.editorAttributes);
+	const refresh = () => refreshModeClasses(tm as never, target);
+	refresh();
+	expect(cm.dispatch).not.toHaveBeenCalled();
+	frontmatter = { unisastra: false };
+	refresh();
+	expect(classes()).toEqual([{ class: "unisastra-local-mode" }]);
+	expect(effectiveSettings(tm as never, cm as never)).toBe(settings);
+	frontmatter = undefined;
+	refresh();
+	expect(classes()).toEqual([]);
+	dispatchMode(tm as never, target, settings.writingMode.presets.writing);
+	const applied = classes();
+	const count = cm.dispatch.mock.calls.length;
+	refresh();
+	expect(cm.dispatch).toHaveBeenCalledTimes(count);
+	settings.general.isPluginActivated = false;
+	refresh();
+	expect(classes()).toEqual([{ class: "unisastra-local-mode" }]);
+	settings.general.isPluginActivated = true;
+	refresh();
+	expect(classes()).toEqual(applied);
 });

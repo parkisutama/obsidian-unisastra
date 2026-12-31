@@ -107,3 +107,18 @@ it("ends a manual override with the daily or saved note it was made on", async (
 		expect(sessions.current(next)).toBe("writing");
 	}
 });
+it("changes one effect of an applied recipe without touching the recipe or another editor", () => {
+	const { open, sessions, settings, apply } = fixture();
+	const a = open("a.md"),
+		b = open("a.md");
+	expect(sessions.setEffect(a, "hemingwayMode", null)).toBe(false);
+	sessions.select(a, "idea");
+	sessions.select(b, "idea");
+	const recipe = structuredClone(settings.writingMode.presets.idea);
+	expect(sessions.setEffect(a, "hemingwayMode", null)).toBe(true);
+	expect(apply).toHaveBeenLastCalledWith(a, { ...recipe, hemingwayMode: false });
+	expect(sessions.effects(b)).toEqual(recipe);
+	expect(settings.writingMode.presets.idea).toEqual(recipe);
+	const next = open("b.md", a.leaf);
+	expect(sessions.effects(next)?.hemingwayMode).toBe(false);
+});

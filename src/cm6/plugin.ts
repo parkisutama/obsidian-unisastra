@@ -6,7 +6,11 @@
 import { RangeSet, Transaction } from "@codemirror/state";
 import { type Decoration, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { ItemView, Platform } from "obsidian";
-import { effectiveSettings, localModeChange } from "@/capabilities/features/writing-modes/effects";
+import {
+	effectiveSettings,
+	isOptedOut,
+	localModeChange,
+} from "@/capabilities/features/writing-modes/effects";
 import { dispatchOutlinerUnfocus, isOutlinerFocused } from "@/cm6/outliner/utils";
 import type { PerWindowProps } from "@/cm6/per-window-props";
 import type { TypewriterPositionData } from "@/cm6/typewriter-offset-calculator";
@@ -29,7 +33,6 @@ const USER_EVENT_ALLOWED_DEFAULT = /^(select|input|delete|undo|redo)(\..+)?$/;
 const USER_EVENT_DISALLOWED_DEFAULT = /^(select.pointer)$/;
 const USER_EVENT_ALLOWED_COMMANDS_ONLY = /^(input|delete|undo|redo)(\..+)?$/;
 const USER_EVENT_DISALLOWED_COMMANDS_ONLY = /^(select)(\..+)?$/;
-const frontmatterDisableKey = "unisastra";
 
 class UnisastraCM6Plugin {
 	protected tm: UnisastraCore;
@@ -209,16 +212,7 @@ class UnisastraCM6Plugin {
 			return false;
 		}
 
-		const frontmatter = this.tm.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
-		if (!frontmatter) {
-			return false;
-		}
-
-		if (!Object.hasOwn(frontmatter, frontmatterDisableKey)) {
-			return false;
-		}
-
-		return !frontmatter[frontmatterDisableKey];
+		return isOptedOut(this.tm, file);
 	}
 
 	private isDisabledByPlatform() {
@@ -291,6 +285,20 @@ class UnisastraCM6Plugin {
 		});
 	}
 
+	/** The body is shared, so one opted-out editor must not switch off its neighbours. */
+	private isWindowEnabled() {
+		if (!this.isDisabled()) {
+			return true;
+		}
+		if (!this.tm.settings.general.isPluginActivated || this.isDisabledByPlatform()) {
+			return false;
+		}
+		const doc = this.view.dom.ownerDocument;
+		return this.tm.writingModeContext
+			.targets()
+			.some(({ cm, file }) => cm.dom.ownerDocument === doc && !isOptedOut(this.tm, file));
+	}
+
 	private loadPerWindowPropsOnElement(props: PerWindowProps, el: HTMLElement) {
 		// remove all classes set by this plugin
 		for (const c of props.allBodyClasses) {
@@ -298,7 +306,7 @@ class UnisastraCM6Plugin {
 		}
 
 		el.addClasses(props.persistentBodyClasses);
-		if (!this.isDisabled()) {
+		if (this.isWindowEnabled()) {
 			el.addClasses(props.bodyClasses);
 		}
 

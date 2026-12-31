@@ -29,6 +29,7 @@ import UnisastraCore from "@/lib";
 it("ADR-010 projects both surfaces onto the legacy flags before anything is written", async () => {
 	const settings = structuredClone(DEFAULT_SETTINGS);
 	const written: unknown[] = [];
+	const targets = vi.fn(() => []);
 	const core = Object.assign(Object.create(UnisastraCore.prototype), {
 		settings,
 		calloutStyles: { update: () => false },
@@ -42,6 +43,7 @@ it("ADR-010 projects both surfaces onto the legacy flags before anything is writ
 			},
 		},
 		toolbar: { refresh: vi.fn() },
+		writingModeContext: { targets },
 	}) as UnisastraCore;
 	const { toolbar } = settings;
 	for (const [dock, selection] of [
@@ -59,4 +61,6 @@ it("ADR-010 projects both surfaces onto the legacy flags before anything is writ
 		[true, "dock"],
 		[false, "dock"],
 	]);
+	// Every save re-evaluates the classes of editors with a local mode.
+	expect(targets).toHaveBeenCalledTimes(4);
 });

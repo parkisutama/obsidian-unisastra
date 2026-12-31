@@ -37,6 +37,31 @@ export class WritingModeSessions {
 			: this.settings().writingMode.activeMode;
 	}
 
+	/** The recipe copy in force on this editor, or null while it follows the plugin settings. */
+	effects(target: WritingModeTarget): WritingModePreset | null {
+		const session = this.sessions.get(target.leaf);
+		return session?.target === target ? session.active.effects : null;
+	}
+
+	/** Change one local effect (null flips it). False when the editor has no local effects. */
+	setEffect(
+		target: WritingModeTarget,
+		key: keyof WritingModePreset,
+		value: boolean | null,
+	): boolean {
+		const session = this.sessions.get(target.leaf);
+		const effects = this.effects(target);
+		if (!session || !effects || !this.valid(target)) return false;
+		const active = {
+			...session.active,
+			effects: { ...effects, [key]: value ?? !effects[key] },
+		};
+		if (session.baseline === session.active) session.baseline = active;
+		session.active = active;
+		this.apply(target, active.effects);
+		return true;
+	}
+
 	private snapshot(mode: WritingMode): Snapshot {
 		return {
 			mode,
@@ -56,17 +81,15 @@ export class WritingModeSessions {
 		this.apply(target, active.effects);
 	}
 
-	reconcile(targets: readonly WritingModeTarget[], refresh = false) {
+	reconcile(targets: readonly WritingModeTarget[]) {
 		for (const target of targets) {
 			const previous = this.sessions.get(target.leaf);
-			if (previous?.target === target && !refresh) continue;
+			if (previous?.target === target) continue;
 			const sameFile =
 				previous?.target.file === target.file && previous.target.view === target.view;
 			if (previous && sameFile && (previous.origin === "manual" || previous.origin === "saved")) {
-				if (previous.target !== target) {
-					this.sessions.set(target.leaf, { ...previous, target });
-					this.apply(target, previous.active.effects);
-				}
+				this.sessions.set(target.leaf, { ...previous, target });
+				this.apply(target, previous.active.effects);
 				continue;
 			}
 			const settings = this.settings().writingMode;

@@ -5,7 +5,7 @@
 
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { Notice, type Plugin } from "obsidian";
+import { Notice, type Plugin, type TAbstractFile } from "obsidian";
 import {
 	getFirstChild,
 	getNextSibling,
@@ -44,6 +44,7 @@ import { WritingModeContext } from "./capabilities/features/writing-modes/contex
 import {
 	dispatchMode,
 	effectiveSettings,
+	refreshModeClasses,
 	writingModeEffects,
 } from "./capabilities/features/writing-modes/effects";
 import { NoteModePreferences } from "./capabilities/features/writing-modes/preferences";
@@ -107,6 +108,7 @@ export default class UnisastraCore {
 		);
 		this.writingModeContext.observe(() => {
 			this.writingModes.reconcile(this.writingModeContext.targets());
+			this.refreshModeClasses();
 			this.refreshModeControls();
 		});
 
@@ -131,6 +133,14 @@ export default class UnisastraCore {
 		];
 	}
 
+	private refreshModeClasses(file?: TAbstractFile) {
+		for (const target of this.writingModeContext.targets()) {
+			if (!file || target.file === file) {
+				refreshModeClasses(this, target);
+			}
+		}
+	}
+
 	private refreshModeControls() {
 		const feature = this.features.hemingwayMode[
 			"hemingwayMode.isHemingwayModeEnabled"
@@ -151,6 +161,9 @@ export default class UnisastraCore {
 		this.loadPerWindowProps();
 		this.writingModeContext.load();
 		this.loadEditorExtension();
+		this.plugin.registerEvent(
+			this.plugin.app.metadataCache.on("changed", (file) => this.refreshModeClasses(file)),
+		);
 		this.plugin.registerEvent(
 			this.plugin.app.vault.on("rename", (file, oldPath) => {
 				this.foldPersistence.rename(oldPath, file.path);
@@ -315,6 +328,7 @@ export default class UnisastraCore {
 			this.plugin.app.workspace.trigger("css-change");
 		}
 		this.plugin.app.workspace.updateOptions();
+		this.refreshModeClasses();
 		this.toolbar.refresh();
 	}
 

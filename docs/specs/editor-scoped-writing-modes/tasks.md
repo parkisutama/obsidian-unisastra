@@ -57,7 +57,7 @@ gate, tanpa mengulang fase tes gagal. QA native belum dijalankan di platform man
 | --- | --- | --- |
 | WM-T01 | passed | `writing-modes/context.ts`, `writing-mode-context.test.ts`: dua leaf satu file, A→B→A, embed, binding ganda, cleanup listener dan frame. |
 | WM-T02 | passed | `rememberNotes` mati dan `noteModes` kosong secara default, `settings.test.ts`. Perbaikan review: ID mode yang tidak dikenal tetap tersimpan dan dilewati saat catatan dibuka. |
-| WM-T03 | passed | `writing-modes/effects.ts` dan `sessions.ts`, `writing-mode-active.test.ts`, `writing-mode-presets.test.ts`. |
+| WM-T03 | passed | `writing-modes/effects.ts` dan `sessions.ts`, `writing-mode-active.test.ts`, `writing-mode-presets.test.ts`. Perbaikan review: command toggle mengubah efek lokal editor aktif bila ada resep, kelas lokal mengikuti opt-out, aktivasi dan platform, dan satu catatan opt-out tidak mematikan efek pane lain (`performance-budgets.test.ts`). |
 | WM-T04 | passed | `hemingway-mode.test.ts`, `writing-focus.test.ts`. |
 | WM-T05–T06 | passed | `writing-modes/preferences.ts`, `writing-mode-preferences.test.ts`, `note-mode-writer.test.ts`. Identitas tetap berbasis path. |
 | WM-T07 | passed | `writing-mode-resolution.test.ts` dengan penyedia tiruan. Penyedia nyata menunggu JM-04. Perbaikan review: pilihan manual di atas mode otomatis atau tersimpan berakhir bersama catatan itu. |

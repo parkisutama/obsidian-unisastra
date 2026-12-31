@@ -123,6 +123,67 @@ it("releases all editor observers and queued startup frames across 50 cycles", (
 	expect(view.dispatch).not.toHaveBeenCalled();
 });
 
+it("WM-01 keeps window classes while any editor in the window uses them", () => {
+	class Observer {
+		observe = vi.fn();
+		disconnect = vi.fn();
+	}
+	vi.stubGlobal("MutationObserver", Observer);
+	vi.stubGlobal("ResizeObserver", Observer);
+	const env = host();
+	const other = host();
+	vi.stubGlobal("window", env.win);
+	const optedOut = new Set(["b.md"]);
+	const cm = (doc: unknown) => ({
+		dom: { ownerDocument: doc, querySelector: () => null, parentElement: null },
+		scrollDOM: { querySelector: () => null },
+		state: EditorState.create(),
+		dispatch: vi.fn(),
+	});
+	const a = { cm: cm(env.doc), file: { path: "a.md" } };
+	const b = { cm: cm(env.doc), file: { path: "b.md" } };
+	const popout = { cm: cm(other.doc), file: { path: "c.md" } };
+	let targets = [a, b, popout];
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	settings.general.isPluginActivated = true;
+	const tm = {
+		settings,
+		writingModeContext: {
+			attach: () => () => {},
+			capture: (view: unknown) => targets.find((target) => target.cm === view) ?? null,
+			targets: () => targets,
+		},
+		perWindowProps: {
+			allBodyClasses: [],
+			persistentBodyClasses: [],
+			bodyClasses: ["dim"],
+			cssVariables: {},
+			bodyAttrs: {},
+		},
+		plugin: {
+			app: {
+				metadataCache: {
+					getFileCache: ({ path }: { path: string }) =>
+						optedOut.has(path) ? { frontmatter: { unisastra: false } } : {},
+				},
+			},
+		},
+	};
+	const plugin = createUnisastraViewPlugin(tm as never);
+	const { addClasses } = env.doc.body;
+	const load = () => {
+		addClasses.mockClear();
+		instantiate(plugin, b.cm).destroy();
+		return addClasses.mock.calls.some(([classes]) => classes === tm.perWindowProps.bodyClasses);
+	};
+	expect(load()).toBe(true);
+	targets = [b, popout];
+	expect(load()).toBe(false);
+	targets = [a, b];
+	settings.general.isPluginActivated = false;
+	expect(load()).toBe(false);
+});
+
 it("does no disabled toolbar rendering and keeps elapsed time when timer displays are hidden", () => {
 	const env = host();
 	const settings = structuredClone(DEFAULT_SETTINGS);
