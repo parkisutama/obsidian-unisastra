@@ -69,6 +69,8 @@ merujuk path sama, perlakukan sebagai satu tujuan. Jika bertentangan, tampilkan 
 sumber dan hindari pergantian atau pembuatan otomatis. Jika API tidak tersedia, jelaskan
 keterbatasan dan tawarkan Custom. Kecocokan manual belum memenuhi syarat integrasi API.
 Jangan membaca konfigurasi privat tanpa keputusan maintainer.
+Keputusan 1 Januari 2027 mengizinkan akses internal read-only untuk Core dan Navigator.
+Batasnya ada di [ADR-011](../../reference/decisions/ADR-011-journaling.md).
 
 ## Skenario penerimaan
 

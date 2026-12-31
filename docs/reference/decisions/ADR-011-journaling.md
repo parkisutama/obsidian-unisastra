@@ -37,6 +37,21 @@ ekstraksi ke tanggal yang salah. Mode manual juga harus berfungsi tanpa kalender
   Pertahankan [Smart lists](ADR-008-native-smart-lists-and-outline-ops.md) tanpa
   handler Enter atau Tab baru.
 
+## Amandemen 1 Januari 2027: akses internal read-only
+
+Obsidian dan Notebook Navigator tidak punya API publik untuk path harian. Maintainer
+mengizinkan pembacaan API internal Daily Notes serta kode Notebook Navigator.
+
+- Core dibaca dari `options.folder` dan `options.format` milik plugin internal `daily-notes`.
+  Navigator dibaca dari pengaturan yang sudah dimuat di memori: mode kalender, pola harian
+  dan folder pada profil vault aktif. Jika Navigator memakai mode Daily Notes, ikuti Core.
+- Hanya baca. Jangan memanggil method internal, menulis pengaturan plugin lain, atau
+  membaca file `data.json` mereka. Bentuk data yang tidak dikenal, plugin mati, dan pola
+  yang tidak dapat dibalik dilaporkan `unavailable` beserta alasannya.
+- Akses ini hanya ada di `core.ts` dan `navigator.ts`. Tidak ada dependency baru.
+- Auto menggabungkan Core dan Navigator. Custom hanya berlaku bila dipilih, karena folder
+  bawaannya akan selalu bertentangan dengan sumber lain.
+
 ## Alternatif dan konsekuensi
 
 Path berdasarkan folder saja salah mengenali event. Penanda frontmatter wajib
