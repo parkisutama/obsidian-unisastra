@@ -1,0 +1,61 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit all dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".node-version"
+          package-manager-cache: false
+      - name: Check the lockfile against the registry
+        shell: bash
+        run: |
+          report="$(mktemp)"
+          trap 'rm -f "$report"' EXIT
+          status=0
+          timeout 2m pnpm audit --audit-level high --json > "$report" || status=$?
+          node --input-type=module - "$report" "$status" <<'JS'
+          import { readFileSync } from 'node:fs';
+
+          const [reportPath, status] = process.argv.slice(2);
+          const severities = ['info', 'low', 'moderate', 'high', 'critical'];
+          let report;
+          try {
+            report = JSON.parse(readFileSync(reportPath, 'utf8'));
+          } catch {
+            console.error('::error::Dependency audit incomplete. pnpm did not return a readable registry report.');
+            process.exit(1);
+          }
+
+          const counts = report?.metadata?.vulnerabilities;
+          if (report?.error || !severities.every((severity) => Number.isSafeInteger(counts?.[severity]) && counts[severity] >= 0)) {
+            console.error('::error::Dependency audit incomplete. pnpm did not return a complete registry report.');
+            process.exit(1);
+          }
+
+          console.log(severities.map((severity) => `${severity}=${counts[severity]}`).join(', '));
+          if (counts.high > 0 || counts.critical > 0) {
+            console.error('::error::Dependency audit found high or critical vulnerabilities.');
+            process.exit(1);
+          }
+          if (status !== '0') {
+            console.error(`::error::Dependency audit incomplete. pnpm exited with status ${status}.`);
+            process.exit(1);
+          }
+          JS
