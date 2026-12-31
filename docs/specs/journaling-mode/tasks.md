@@ -47,7 +47,7 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JM-T08 | pending | — |
 | JM-T09 | passed | Dikerjakan Claude Sonnet. `journal-entry.test.ts` (100 kasus): anak, baris lanjutan, blok kode, saudara, waktu tidak valid, seleksi lintas entri, dan struktur ambigu ditolak. Uji acak terpisah atas 6.000 dokumen tidak menemukan batas yang salah. Contoh rentang ada di tes untuk JE-T01. |
 | JM-T10 | passed | Dikerjakan Claude Sonnet. `journal-new-entry.test.ts` memakai guard toolbar yang nyata: jam 00:00, 08:15 dan 23:59, subtree, baris kosong, satu langkah undo, serta penolakan IME, multiseleksi, Hemingway, paragraf, kode dan rentang tersembunyi. Teks berindentasi tepat di bawah baris kosong masih menjadi bagian bullet baru. JM-A1 native belum diuji. |
-| JM-T11 | pending | — |
+| JM-T11 | passed | Dikerjakan Claude Sonnet. `journal-duration.test.ts`: hanya token waktu yang berubah, lintas tengah malam perlu konfirmasi kedua, dan batal, waktu sama atau target berubah tidak menulis. Rentang dengan spasi atau tanda hubung ditolak. Modal belum diuji native. |
 | JM-T12 | pending | — |
 | JM-T13 | pending | — |
 | JM-END | pending | — |

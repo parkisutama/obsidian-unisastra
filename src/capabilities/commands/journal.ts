@@ -4,6 +4,7 @@
 import type { EditorView } from "@codemirror/view";
 import type { Editor } from "obsidian";
 import { AbstractCommand } from "@/capabilities/base/abstract-command";
+import { setJournalDuration } from "@/capabilities/features/journaling/duration";
 import { newJournalEntry } from "@/capabilities/features/journaling/new-entry";
 import type UnisastraCore from "@/lib";
 
@@ -38,5 +39,13 @@ export class JournalCommand extends AbstractCommand {
 }
 
 export function journalCommands(tm: UnisastraCore): JournalCommand[] {
-	return [new JournalCommand(tm, "new-journal-entry", "New journal entry", newJournalEntry)];
+	const duration: JournalRun = (core, view) => {
+		setJournalDuration(core, view).catch((error: unknown) => {
+			console.error("Unisastra: journal duration failed.", error);
+		});
+	};
+	return [
+		new JournalCommand(tm, "new-journal-entry", "New journal entry", newJournalEntry),
+		new JournalCommand(tm, "set-journal-duration", "Set entry duration", duration),
+	];
 }
