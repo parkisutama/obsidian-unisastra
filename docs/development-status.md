@@ -2,9 +2,7 @@
 
 ## Editor-scoped modes and dual toolbar — 2026-12-31
 
-Local branch only, not pushed. Every `pnpm run verify` step passes except conformance (19 of 20),
-which still sees two deleted toolbar files in the Git index. It passes 20 of 20 against a
-temporary index with all changes; rerun the full gate after staging. Native acceptance has not been run on
+Local branch only, not pushed. `pnpm run verify` passes. Native acceptance has not been run on
 desktop, popout or mobile, so WM-END and TB-END stay open. See the
 [modes ledger](specs/editor-scoped-writing-modes/tasks.md) and
 [toolbar ledger](specs/dual-toolbar/tasks.md). Journaling (04) and extraction (05) have
