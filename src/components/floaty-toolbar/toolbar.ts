@@ -109,8 +109,8 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 	}
 	function activatable(el: HTMLElement, label: string, onActivate: () => void): void {
 		el.setAttribute("role", "button");
+		// Obsidian shows a tooltip for aria-label; a title would add the browser's own.
 		el.setAttribute("aria-label", label);
-		el.title = label;
 		el.tabIndex = 0;
 		el.addEventListener("click", (event) => {
 			event.preventDefault();
@@ -471,7 +471,6 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 		focused = next;
 		const label = next ? "Leave writing focus" : "Enter writing focus";
 		focusButton.setAttribute("aria-label", label);
-		focusButton.title = label;
 		focusButton.setAttribute("aria-pressed", String(next));
 		setIcon(focusButton, next ? "minimize" : "maximize");
 	}

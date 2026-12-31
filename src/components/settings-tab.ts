@@ -165,7 +165,6 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		});
 		back.setAttribute("type", "button");
 		back.setAttribute("aria-label", "Back to settings");
-		back.setAttribute("title", "Back to settings");
 		setIcon(back, "chevron-left");
 		back.addEventListener("click", () => this.navigate("overview"));
 		const heading = new Setting(header)

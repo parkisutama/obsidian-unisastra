@@ -690,6 +690,22 @@ describe("TB-04 focus button", () => {
 		button(a).attributes.get("aria-pressed"),
 		button(a).attributes.get("data-icon"),
 	];
+
+	it("names controls once, so Obsidian and the browser do not both show a tooltip", () => {
+		const f = focusFixture();
+		const a = f.editor();
+		a.cm.dispatch({ selection: { anchor: 0, head: 5 } });
+		a.activate();
+		f.set(a.doc as unknown as Document);
+		f.flush();
+		const roots = [a.dock(), ...f.selectionBars()];
+		const named = roots
+			.flatMap((root) => root.all())
+			.filter((el) => el.attributes.has("aria-label"));
+		expect(roots).toHaveLength(2);
+		expect(named.length).toBeGreaterThan(10);
+		expect(named.filter((el) => el.title || el.attributes.has("title"))).toEqual([]);
+	});
 	const OFF = ["Enter writing focus", "false", "maximize"];
 	const ON = ["Leave writing focus", "true", "minimize"];
 

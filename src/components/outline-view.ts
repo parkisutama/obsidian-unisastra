@@ -1066,7 +1066,6 @@ export class OutlineView extends ItemView {
 			attr: {
 				type: "button",
 				"aria-label": action.label,
-				title: action.label,
 			},
 		});
 		setIcon(button, action.icon);
