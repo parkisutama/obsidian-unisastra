@@ -8,24 +8,24 @@
 	"changelog-sections": [
 		{
 			"type": "feat",
-			"section": "Added"
+			"section": "What's new"
 		},
 		{
 			"type": "fix",
-			"section": "Fixed"
+			"section": "Bug fixes"
 		},
 		{
 			"type": "perf",
-			"section": "Changed"
+			"section": "Improvements"
 		},
 		{
 			"type": "refactor",
-			"section": "Changed",
+			"section": "Improvements",
 			"hidden": true
 		},
 		{
 			"type": "revert",
-			"section": "Removed"
+			"section": "Reverts"
 		},
 		{
 			"type": "docs",

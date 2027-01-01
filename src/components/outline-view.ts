@@ -129,7 +129,7 @@ export class OutlineView extends ItemView {
 		this.closed = false;
 		this.buildOutline();
 		// Retry after delay in case syntax tree wasn't ready
-		this.updateTimeout = this.ownerWindow.setTimeout(() => this.buildOutline(), 1000);
+		this.updateTimeout = this.ownerWindow.setTimeout(() => void this.buildOutline(), 1000);
 
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", () => {
@@ -187,7 +187,7 @@ export class OutlineView extends ItemView {
 		if (this.updateTimeout) {
 			this.ownerWindow.clearTimeout(this.updateTimeout);
 		}
-		this.updateTimeout = this.ownerWindow.setTimeout(() => this.buildOutline(), 200);
+		this.updateTimeout = this.ownerWindow.setTimeout(() => void this.buildOutline(), 200);
 	}
 
 	private getActiveEntryIndex(entries: OutlineEntry[], selectionPos: number): number {

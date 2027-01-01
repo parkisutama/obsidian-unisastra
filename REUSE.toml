@@ -20,3 +20,45 @@ path = "third-party-notices/*-MPL2.0.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "Mozilla Foundation"
 SPDX-License-Identifier = "MPL-2.0"
+
+[[annotations]]
+path = "skills/agent-skills/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Addy Osmani"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "skills/ponytail/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 DietrichGebert"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "skills/superpowers/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Jesse Vincent"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "skills/caveman/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Julius Brussee"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "skills/obsidian-skills/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Steph Ango (@kepano)"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "skills/markdown-writing-portability/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Parkis Utama"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["skills/univeritas-route/**", "skills/README.md", "skills/CATALOG.md", "skills/sources.json"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026-2027 Parkis Utama"
+SPDX-License-Identifier = "GPL-3.0-only"

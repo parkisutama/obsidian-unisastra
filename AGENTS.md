@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Use the [Univeritas engineering standard](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/obsidian-plugin-engineering-standard.md) for shared tooling, quality gates and releases. Follow the local rules below for product constraints and contributor responsibilities.
+
 ## Read first
 
 1. `docs/development-status.md`: engineering status and validation limits.
@@ -16,7 +18,7 @@ describe the contract; verify implementation rather than assuming a plan is ship
 
 ## Strategi pengembangan
 
-- Mulai dari positioning di `README.md` dan workflow pengguna di `docs/for-users/`:
+- Mulai dari positioning di `README.md` dan workflow pengguna di [panduan pengguna](https://github.com/parkisutama/obsidian-univeritas/tree/main/docs/unisastra/for-users):
   drafting presisi, whitespace-aware editing, dan navigasi outliner di Obsidian.
   Kaitkan usulan fitur dengan masalah pengguna dan hasil yang dapat diuji.
 - Bandingkan kebutuhan dengan `docs/current-state.md`, source, tests, dan status.
@@ -127,10 +129,10 @@ dan scope-nya jelas dapat dikerjakan dalam otorisasi tersebut.
   tandai superseded dan tautkan penggantinya.
 - Setelah fitur shipped, pindahkan artefak selesai ke `docs/archive/` dengan
   memperbarui link. Jangan mengarsipkan pekerjaan yang masih memiliki blocker.
-- Catat perubahan user-facing di CHANGELOG mengikuti format release Unisastra
-  yang sudah ada (`## x.y.z`). Jangan mengadopsi format atau script versi Focus
+- Tinjau perubahan yang terlihat oleh pengguna di CHANGELOG yang dibuat oleh
+  release-please pada Release PR. Jangan mengadopsi format atau script versi Focus
   Notes secara diam-diam. Perubahan tooling internal tidak memerlukan entri fitur.
-- Update index/sidebar mengikuti `docs/for-developers/documentation-guidelines.md`.
+- Ikuti [panduan dokumentasi](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/unisastra/for-developers/documentation-guidelines.md).
 
 ## Commit per task dan pelacakan
 
@@ -188,9 +190,9 @@ pnpm run verify:artifacts
 `pnpm run dev` menyiapkan test-vault dan dapat deploy ke vault yang dikonfigurasi.
 `deploy` punya efek write ke vault; gunakan hanya dalam scope yang diotorisasi.
 
-Vault uji maintainer adalah `../univault` di workspace, dan `.env` menunjuk ke
-`../univault/.obsidian/plugins/unisastra`. Deploy ke vault itu untuk uji native sudah
-diotorisasi; vault lain memerlukan permintaan eksplisit. Setelah deploy, muat ulang dari
+Izin uji native maintainer terbatas pada vault uji `univault` di workspace.
+Jangan menyimpulkan lokasi vault dari jalur relatif worktree. Ikuti verifikasi
+tujuan di [CONTRIBUTING.md](CONTRIBUTING.md). Vault lain memerlukan izin eksplisit. Setelah deploy, muat ulang dari
 folder vault dengan `obsidian plugin:reload id=unisastra`, lalu periksa
 `obsidian dev:errors`. Cadangkan `data.json` sebelum menguji migrasi settings, dan jangan
 mengubah catatan yang sudah ada di vault.
@@ -223,3 +225,10 @@ Releases follow the workspace engineering standard. The human release gate is me
     4. Leave `Decision: pending`. Only the maintainer sets `approved`.
 - When `minAppVersion` changes, add `"<next version>": "<new minAppVersion>"` to `versions.json` in the Release PR. `pnpm run verify` fails until it is there.
 - A patch release needs no release record; the Release PR description is enough.
+
+## Development routing
+
+For development, audit and review requests, use the local stage and prompt map in `skills/univeritas-route/SKILL.md`.
+Choose one method from the requested outcome and existing evidence. Preserve this plugin's constraints.
+For shared tooling changes and outstanding findings, consult the [Univeritas quality roadmap](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/quality-roadmap.md#repository-handoff).
+Respect explicit limits such as “review saja”. A prompt cue does not authorize merging, publishing or recording an owner's decision.

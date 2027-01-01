@@ -1,0 +1,4 @@
+interface:
+  display_name: "Univeritas Route"
+  short_description: "Route plugin work to one stage, skill and evidence"
+  default_prompt: "Use $univeritas-route to select the next stage and skill for this plugin request."
