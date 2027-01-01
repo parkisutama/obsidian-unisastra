@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.3](https://github.com/parkisutama/obsidian-unisastra/compare/0.0.2...0.0.3) (2027-01-01)
+
+
+### Added
+
+* add guided journaling, editor-scoped writing modes and dual toolbar ([#51](https://github.com/parkisutama/obsidian-unisastra/issues/51)) ([13f3359](https://github.com/parkisutama/obsidian-unisastra/commit/13f3359c901eb584b45b6a7d634c251b1326d3a4))
+
 ## [0.0.2](https://github.com/parkisutama/obsidian-unisastra/compare/0.0.1...0.0.2) (2026-11-17)
 
 
