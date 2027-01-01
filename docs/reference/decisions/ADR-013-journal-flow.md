@@ -23,3 +23,8 @@ dua sumber yang bisa berbeda setelah restart, sync, atau penyuntingan manual.
 
 Tugas berjam yang direncanakan di masa depan tidak dianggap berjalan sampai jamnya lewat.
 Mengubah teks langsung mengubah keadaan tombol. Catatan tetap terbaca tanpa plugin.
+
+## Amendemen 1 Januari 2027
+
+Kegiatan berjalan kini dapat berada di tingkat mana pun (JF-10–17). Keadaan tetap dibaca dari teks.
+Waktu satu tugas adalah jumlah sesi di bawahnya, dihitung saat ditampilkan dan tidak ditulis.

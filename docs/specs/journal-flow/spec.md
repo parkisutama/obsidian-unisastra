@@ -65,6 +65,43 @@ tulis tugas  →  [Mulai]  →  kerja  →  [Selesai · 32 mnt]  →  Enter, tug
 
 Setiap aksi adalah satu langkah undo dan memakai guard yang sama dengan New Entry dan Duration.
 
+## Sesi di setiap tingkat
+
+Disetujui maintainer pada 1 Januari 2027 setelah mencoba alur dasar. Bagian ini mengganti JF-01 sampai
+JF-07 di tempat yang berbeda. Jurnal ini tempat menyadari atensi, bukan pengelola tugas.
+
+```markdown
+- [ ] Menulis proposal
+    - [x] 09:38–10:20 Kerangka
+        - Lebih mudah setelah membaca contoh
+    - [ ] 13:07 Pendahuluan
+```
+
+- **JF-10 Checklist adalah waktu yang dijalani.** Bullet biasa adalah pikiran atau refleksi. Sesi adalah
+  checkbox berjam di tingkat mana pun, dan rentang tingkat atas tanpa checkbox dari versi lama. Baru
+  selesai menulis `- [x] mulai–selesai`. Jam otomatis tidak lagi berlaku pada checkbox, karena
+  checkbox tanpa jam adalah niat yang belum dimulai.
+- **JF-11 Kegiatan berjalan** adalah sesi terbuka terakhir di tingkat mana pun. Hanya satu.
+- **JF-12 Mulai di tingkat mana pun** mengubah baris kursor di tempat. Induk langsungnya menjadi
+  `- [ ]` tanpa jam. Bila induk sudah punya rentang, rentang itu pindah menjadi anak pertama. Induk
+  berupa bullet biasa dengan satu jam, atau rencana untuk nanti, tidak diubah.
+- **JF-13 Mulai lagi.** Pada baris yang sudah punya rentang, rentang pindah menjadi anak pertama
+  `- [x] mulai–selesai`, baris itu menjadi `- [ ] teks`, dan anak baru `- [ ] HH:mm` ditulis di akhir
+  sub-pohonnya. Pada tugas yang sudah punya anak bersesi, hanya anak baru yang ditambahkan. Pada sesi
+  tanpa teks, yang dimulai lagi adalah induknya. Kursor berada di anak baru.
+- **JF-14 Berpindah.** Mulai saat ada kegiatan berjalan menyelesaikan yang lama dan memulai yang baru
+  dalam satu undo. Bila yang lama dimulai pada menit yang sama, aksi menolak. Mulai pada kegiatan
+  yang sedang berjalan juga menolak.
+- **JF-15 Selesai** hanya mencentang sesinya. Induk dicentang sendiri oleh pengguna.
+- **JF-16 Ikon tanpa teks.** Dock menampilkan ikon Mulai, atau ikon Selesai berwarna aksen. Durasi sesi
+  dan total tugas hanya ada di tooltip, misalnya `Finish · 12 min (54 total)`. Total tidak ditulis ke
+  catatan, karena rentang dari awal sampai akhir ikut menghitung jeda.
+- **JF-17 Tanpa jeda.** Tidak ada tombol Pause. Jeda terlihat dari selisih jam, atau ditulis pengguna
+  sebagai kegiatan sendiri.
+
+Akhir terakhir untuk Baru selesai adalah jam paling akhir yang tidak melewati sekarang, karena
+sesi lanjutan dapat berada di atas entri yang lebih baru.
+
 ## Kasus tepi
 
 | Keadaan | Hasil |
@@ -83,13 +120,13 @@ Setiap aksi adalah satu langkah undo dan memakai guard yang sama dengan New Entr
 | Tiga tombol setara | Lebih bebas, tetapi pengguna harus memilih tanpa alur yang jelas. |
 | Menu `+` ala Notion | Ditolak untuk jurnal. Lebih lambat, dan isinya sudah ada di dock serta menu `/`. |
 | Selesai membuat sub-poin refleksi | Dicabut setelah dicoba. Indent baru mengganggu orang yang masih menulis di baris itu. |
-| Sub-baris `focus-session:` seperti Focus Notes | Belum dipakai. Cocok untuk beberapa sesi per tugas, tetapi satu rentang di awal baris lebih mudah dibaca. |
+| Sub-baris `focus-session:` seperti Focus Notes | Gagasannya dipakai untuk beberapa sesi per tugas, dengan baris ringkas tanpa nama field dan block ID. |
 | Durasi ditulis ke teks setiap menit | Ditolak. Mengotori undo dan sinkronisasi. |
 
 ## Batas
 
 - Tidak ada pengingat, target harian, skor, database, atau layanan luar.
-- Agenda di sidebar menjadi spesifikasi berikutnya setelah alur ini dipakai sekitar seminggu.
+- Agenda di sidebar tidak dibuat. Prioritas, tenggat, proyek, dan hubungan tugas antar-vault juga tidak.
 - Laporan total waktu dan pemindahan blok dengan mouse tidak termasuk.
 
 ## Penerimaan
@@ -100,6 +137,7 @@ Setiap aksi adalah satu langkah undo dan memakai guard yang sama dengan New Entr
 | JF-A2 | Dua kegiatan menyusul dicatat dengan Baru selesai dan satu perubahan jam, tanpa celah atau tumpang tindih. |
 | JF-A3 | Restart Obsidian saat kegiatan berjalan. Durasi tetap benar dan isi catatan tidak berubah. |
 | JF-A4 | Jam otomatis tidak muncul di sub-poin, catatan kemarin, mode lain, hasil tempel, atau saat undo. |
+| JF-A6 | Tugas dilanjutkan dua kali dan diselingi tugas lain. Jam, sub-poin, dan block ID utuh, dan setiap klik dapat di-undo sekali. |
 | JF-A5 | Android dan iOS dengan keyboard prediktif: jam muncul sekali dan huruf tidak hilang atau ganda. |
 
 JF-A5 harus lulus di perangkat nyata sebelum JF-06 aktif secara default di mobile.
