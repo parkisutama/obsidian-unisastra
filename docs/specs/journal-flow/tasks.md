@@ -30,6 +30,6 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JF-T06 | passed | Claude Sonnet, ditinjau. 114 tes di `tests/journal-auto-time.test.ts`; mengetik bertambah sekitar 1 µs per ketukan pada 5.000 baris. Obsidian 1.16.2 dengan tombol asli: bullet, checkbox, Enter, undo dan redo, komposisi IME, sub-poin, angka, mode lain dan sakelar. Mobile mati sampai JF-A5. |
 | JF-T07 | passed | DeepSeek V4.1 Flash Free, ditinjau. Default baru di `tests/settings.test.ts`; preset tersimpan tetap utuh, field yang hilang mengikuti default. |
 | JF-T08 | passed | Claude Sonnet, ditinjau. `tests/journal-day.test.ts` dan `tests/journal-tick.test.ts`: sesi bersarang, total, sesi yang lupa ditutup. 5.000 baris sekitar 5 ms. |
-| JF-T09 | running | Dikerjakan Claude Sonnet. |
-| JF-T10 | passed | DeepSeek V4.1 Flash Free, ditinjau. `tests/journal-guided.test.ts` dan `tests/journal-auto-time.test.ts`. Total di tooltip menyusul setelah JF-T08. Tampilan di Obsidian belum diuji, masuk JF-END. |
+| JF-T09 | passed | Claude Sonnet, ditinjau. `tests/journal-flow.test.ts`: semua kasus, 600 pohon acak, satu undo. Obsidian 1.16.2: mulai pada anak, lanjut dengan spasi dan tab, block ID, berpindah, undo, dan total di tooltip. |
+| JF-T10 | passed | DeepSeek V4.1 Flash Free, ditinjau. `tests/journal-guided.test.ts` dan `tests/journal-auto-time.test.ts`. Obsidian 1.16.2: ikon tanpa teks dan tooltip dengan total. |
 | JF-END | running | QA desktop dan popout lulus. Menunggu Android dan iOS (JF-A5), restart Obsidian (JF-A3), dan panduan pengguna. |

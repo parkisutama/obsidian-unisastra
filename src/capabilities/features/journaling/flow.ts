@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Parkis Utama
 
-import type { EditorState, TransactionSpec } from "@codemirror/state";
+import { indentUnit } from "@codemirror/language";
+import { ChangeSet, type EditorState, type Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { Notice } from "obsidian";
 import type { ToolbarTarget } from "@/capabilities/features/toolbar/executor";
-import { isTopLevelItem, type JournalDay, readJournalDay } from "@/cm6/journal-day";
-import type { JournalEntry, JournalTime } from "@/cm6/journal-entry";
+import { type JournalDay, readJournalDay } from "@/cm6/journal-day";
+import { type JournalEntry, type JournalTime, scanJournalLines } from "@/cm6/journal-entry";
 import type UnisastraCore from "@/lib";
 import {
 	dispatchJournalEdit,
@@ -18,12 +19,8 @@ import {
 } from "./action";
 import { localDateOf, previewDailyPath } from "./activation";
 import { needsBreak } from "./new-entry";
+import { type StartStep, startOnLine } from "./start-edit";
 import { openStartTimeModal, type StartPrompt } from "./start-time-modal";
-
-const SNIPPET_LENGTH = 30;
-/** A bullet or open task that may have a single time; the rest must not be a time the parser rejects */
-const STARTABLE_RE =
-	/^([ \t]*(?:[-+*]|\d{1,9}[.)]))(?:([ \t]+)(?:\[ \](?:[ \t]+|$))?(?:(?:[01]\d|2[0-3]):[0-5]\d(?: |$))?(?![ \t]*(?:\d{1,2}:\d{2}|\[[^\]]\][ \t]))|$)/u;
 
 const clockTime = (date: Date): JournalTime => ({
 	hour: date.getHours(),
@@ -62,66 +59,125 @@ function report(view: EditorView, issue: string | null): void {
 	}
 }
 
-/** Adds `line` where the next entry goes, taking an unused reflection bullet with it */
-function addEntry(
-	target: ToolbarTarget,
-	{ insertion, emptyReflection }: JournalDay,
+/** Refuses changes the focused outline hides */
+function hiddenIssue(target: ToolbarTarget, changes: ChangeSet): string | null {
+	let issue: string | null = null;
+	changes.iterChangedRanges((from, to) => {
+		issue ??= focusIssue(target, from, to);
+	});
+	return issue;
+}
+
+/** The empty reflection to take along, unless the writer is on it */
+function unusedReflection(
+	doc: Text,
+	{ emptyReflection }: JournalDay,
+	caretLine: number | null,
+): JournalDay["emptyReflection"] {
+	return emptyReflection && doc.lineAt(emptyReflection.to).number !== caretLine
+		? emptyReflection
+		: null;
+}
+
+/** Adds `line` where the next entry goes; `start` is where it begins in the new document */
+function addLine(
+	doc: Text,
+	{ insertion }: JournalDay,
+	unused: JournalDay["emptyReflection"],
 	line: string,
-	anchor: number,
-	head = anchor,
-): string | null {
+): { changes: ChangeSet; start: number } {
 	const after = insertion.kind === "after";
 	const to = after ? insertion.pos : insertion.to;
 	// The reflection ends where the insertion starts, so one replacement covers both.
-	const from = after ? (emptyReflection?.from ?? to) : insertion.from;
+	const from = after ? (unused?.from ?? to) : insertion.from;
 	const lead = after ? "\n" : "";
-	const tail = needsBreak(target.state.doc, to) ? "\n" : "";
-
-	const issue = focusIssue(target, from, to);
-	if (issue) {
-		return issue;
-	}
-	const start = from + lead.length;
-	dispatchJournalEdit(target, {
-		changes: { from, to, insert: `${lead}${line}${tail}` },
-		selection: { anchor: start + anchor, head: start + head },
-		scrollIntoView: true,
-	});
-	return null;
+	const tail = needsBreak(doc, to) ? "\n" : "";
+	return {
+		changes: ChangeSet.of({ from, to, insert: `${lead}${line}${tail}` }, doc.length),
+		start: from + lead.length,
+	};
 }
 
-function runningMessage(state: EditorState, { time, contentFrom, lineTo }: JournalEntry): string {
-	const text = Array.from(state.sliceDoc(contentFrom, lineTo).trim());
-	const snippet =
-		text.length > SNIPPET_LENGTH
-			? `${text.slice(0, SNIPPET_LENGTH).join("").trimEnd()}…`
-			: text.join("");
-	const since = `An activity is already running since ${formatTime(time.start)}`;
-	return `${since}${snippet ? `: ${snippet}` : ""}. Finish it first.`;
-}
-
-/** Turns the task on the caret's line into the running one. Null when that line is not one. */
-function startLine(target: ToolbarTarget, day: JournalDay, time: string): TransactionSpec | null {
-	const { doc, selection, tabSize } = target.state;
-	const line = doc.lineAt(selection.main.head);
-	const match = STARTABLE_RE.exec(line.text);
-	if (!(match && isTopLevelItem(doc, line.number, tabSize))) {
-		return null;
-	}
-	const [prefix, marker, space = " "] = match;
-	const unused = day.emptyReflection;
-	const changes = target.state.changes([
-		{
-			from: line.from + marker.length,
-			to: line.from + prefix.length,
-			insert: `${space}[ ] ${time} `,
-		},
-		...(unused && !focusIssue(target, unused.from, unused.to) ? [unused] : []),
+function finishChanges(state: EditorState, entry: JournalEntry, end: JournalTime): ChangeSet {
+	const box = entry.checkbox?.from ?? entry.from;
+	return state.changes([
+		{ from: box + 1, to: box + 2, insert: "x" },
+		{ from: entry.time.to, insert: `–${formatTime(end)}` },
 	]);
-	return { changes, selection: selection.map(changes, 1), scrollIntoView: true };
 }
 
-/** Starts the task on the caret's line, or a new one below the last entry */
+/** Whether the result reads back with exactly the intended activity running */
+function startsAsPlanned(doc: Text, step: StartStep, now: JournalTime, tabSize: number): boolean {
+	const result = readJournalDay(doc, now, tabSize);
+	const running = result.ok ? result.day.running : null;
+	const line = doc.lineAt(step.running);
+	if (running?.from !== line.from || minutes(running.time.start) !== minutes(now)) {
+		return false;
+	}
+	const parent = scanJournalLines(doc, tabSize).lines[line.number].item?.parent;
+	return step.parent === null ? !parent : parent?.first === doc.lineAt(step.parent).number;
+}
+
+/**
+ * Finishes the running activity, if any, then starts one on the text that leaves. Both are
+ * one change. A string says why nothing may be written.
+ */
+function planStart(
+	target: ToolbarTarget,
+	day: JournalDay,
+	now: JournalTime,
+	inPlace: boolean,
+): { changes: ChangeSet; caret: number | null } | string {
+	const { doc, selection, tabSize } = target.state;
+	// A note opened by this action has its caret wherever it was left.
+	const caretLine = inPlace ? doc.lineAt(selection.main.head).number : null;
+	const { running } = day;
+	let finished = ChangeSet.empty(doc.length);
+	let next = { doc, day };
+	if (running) {
+		if (doc.lineAt(running.from).number === caretLine) {
+			return `This activity is already running since ${formatTime(running.time.start)}.`;
+		}
+		// The parser reads an equal range as ambiguous.
+		if (minutes(running.time.start) === minutes(now)) {
+			return "The running activity started less than a minute ago. Switch later.";
+		}
+		finished = finishChanges(target.state, running, now);
+		const text = finished.apply(doc);
+		const result = readJournalDay(text, now, tabSize);
+		if (!result.ok) {
+			return REFUSALS[result.reason];
+		}
+		next = { doc: text, day: result.day };
+	}
+
+	// Finishing adds no lines, so the caret's line number still holds.
+	const unused = unusedReflection(next.doc, next.day, caretLine);
+	const time = formatTime(now);
+	let step =
+		caretLine === null
+			? null
+			: startOnLine(
+					{ doc: next.doc, tabSize, indentUnit: target.state.facet(indentUnit) },
+					caretLine,
+					time,
+					unused,
+				);
+	if (!step) {
+		const line = `- [ ] ${time} `;
+		const { changes, start } = addLine(next.doc, next.day, unused, line);
+		const caret = start + line.length;
+		step = { changes, caret, running: caret, parent: null };
+	}
+	return startsAsPlanned(step.changes.apply(next.doc), step, now, tabSize)
+		? { changes: finished.compose(step.changes), caret: step.caret }
+		: REFUSALS.ambiguous;
+}
+
+/**
+ * Starts the activity on the caret's line, resumes its task, or adds a new line, finishing
+ * whatever was running.
+ */
 export function startActivity(
 	tm: UnisastraCore,
 	view: EditorView,
@@ -131,23 +187,21 @@ export function startActivity(
 	const date = now();
 	const target = journalTarget(tm, view);
 	const day = readToday(tm, view, target, date);
-	if (typeof day === "string") {
-		report(view, day);
+	const plan = typeof day === "string" ? day : planStart(target, day, clockTime(date), inPlace);
+	if (typeof plan === "string") {
+		report(view, plan);
 		return;
 	}
-	if (day.running) {
-		report(view, runningMessage(target.state, day.running));
-		return;
+	const { changes, caret } = plan;
+	const issue = hiddenIssue(target, changes);
+	if (!issue) {
+		dispatchJournalEdit(target, {
+			changes,
+			selection: caret === null ? target.state.selection.map(changes, 1) : { anchor: caret },
+			scrollIntoView: true,
+		});
 	}
-	const time = formatTime(clockTime(date));
-	const spec = inPlace ? startLine(target, day, time) : null;
-	if (spec) {
-		dispatchJournalEdit(target, spec);
-		report(view, null);
-		return;
-	}
-	const line = `- [ ] ${time} `;
-	report(view, addEntry(target, day, line, line.length));
+	report(view, issue);
 }
 
 function finishEntry(target: ToolbarTarget, day: JournalDay, end: JournalTime): string | null {
@@ -163,10 +217,7 @@ function finishEntry(target: ToolbarTarget, day: JournalDay, end: JournalTime): 
 	if (issue) {
 		return issue;
 	}
-	const changes = target.state.changes([
-		{ from: entry.checkbox.from + 1, to: entry.checkbox.from + 2, insert: "x" },
-		{ from: entry.time.to, insert: `–${formatTime(end)}` },
-	]);
+	const changes = finishChanges(target.state, entry, end);
 	dispatchJournalEdit(target, { changes, selection: target.state.selection.map(changes, 1) });
 	return null;
 }
@@ -221,8 +272,20 @@ export async function logFinished(
 		}
 		current = again;
 	}
-	const line = `- ${formatTime(start)}–${formatTime(end)} `;
-	// The start time is selected, so a wrong guess is fixed by typing over it.
-	const issue = addEntry(target, current, line, 2, 7);
+	const { doc, selection } = target.state;
+	const unused = unusedReflection(doc, current, doc.lineAt(selection.main.head).number);
+	const box = "- [x] ";
+	const line = `${box}${formatTime(start)}–${formatTime(end)} `;
+	const added = addLine(doc, current, unused, line);
+	const issue = hiddenIssue(target, added.changes);
+	if (!issue) {
+		// The start time is selected, so a wrong guess is fixed by typing over it.
+		const anchor = added.start + box.length;
+		dispatchJournalEdit(target, {
+			changes: added.changes,
+			selection: { anchor, head: anchor + formatTime(start).length },
+			scrollIntoView: true,
+		});
+	}
 	report(view, issue);
 }

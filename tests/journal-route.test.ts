@@ -146,7 +146,7 @@ describe("JF-01 commands", () => {
 		vi.setSystemTime(new Date(2027, 0, 1, 9, 0));
 		press(w, "log-finished-activity");
 		await settle();
-		expect(pane.text()).toBe("- [x] 08:15–08:45 \n- 08:45–09:00 ");
+		expect(pane.text()).toBe("- [x] 08:15–08:45 \n- [x] 08:45–09:00 ");
 		expect(notices).toEqual([]);
 	});
 });
@@ -316,10 +316,10 @@ describe("JF-08 the right note", () => {
 	});
 
 	it("keeps the refusal of the action itself", async () => {
-		const w = setup({ today: "- [ ] 08:00 Reading" });
+		const w = setup({ today: "- [ ] 08:15 Reading" });
 		w.open("Other.md");
 		await runOnToday(w.tm, startActivity);
-		expect(notices).toEqual([expect.stringMatching(/already running since 08:00/)]);
+		expect(notices).toEqual([expect.stringMatching(/less than a minute/)]);
 	});
 
 	it("keeps the Hemingway refusal", async () => {

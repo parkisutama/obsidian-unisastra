@@ -18,21 +18,30 @@ const IDLE: GuidedView = {
 	ticking: false,
 };
 
-// Renders follow every cursor move; the whole note is only reread when the answer can differ.
-const days = new WeakMap<Text, { minute: number; start: number | null; tabSize: number }>();
+interface Running {
+	/** Minutes after midnight */
+	start: number;
+	/** Minutes in all sessions of the task; null when this is the only one */
+	total: number | null;
+}
 
-/** Start of the running activity, in minutes after midnight */
-function runningStart({ doc, tabSize }: EditorState, minute: number): number | null {
+// Renders follow every cursor move; the whole note is only reread when the answer can differ.
+const days = new WeakMap<Text, { minute: number; running: Running | null; tabSize: number }>();
+
+function runningIn({ doc, tabSize }: EditorState, minute: number): Running | null {
 	const cached = days.get(doc);
 	if (cached?.minute === minute && cached.tabSize === tabSize) {
-		return cached.start;
+		return cached.running;
 	}
 	const now = { hour: Math.floor(minute / 60), minute: minute % 60 };
 	const result = readJournalDay(doc, now, tabSize);
 	const time = result.ok ? result.day.running?.time.start : undefined;
-	const start = time ? time.hour * 60 + time.minute : null;
-	days.set(doc, { minute, start, tabSize });
-	return start;
+	const running =
+		result.ok && time
+			? { start: time.hour * 60 + time.minute, total: result.day.runningTotal }
+			: null;
+	days.set(doc, { minute, running, tabSize });
+	return running;
 }
 
 function formatElapsed(minutes: number): string {
@@ -62,11 +71,13 @@ export function journalGuidedControl(tm: UnisastraCore): GuidedControl {
 			const date = new Date();
 			const minute = date.getHours() * 60 + date.getMinutes();
 			const state = todayState(tm, editor, date);
-			const start = state ? runningStart(state, minute) : null;
-			if (start === null) {
+			const running = state ? runningIn(state, minute) : null;
+			if (!running) {
 				return IDLE;
 			}
-			const label = `Finish · ${formatElapsed(minute - start)}`;
+			const { start, total } = running;
+			const all = total === null ? "" : ` (${formatElapsed(total)} total)`;
+			const label = `Finish · ${formatElapsed(minute - start)}${all}`;
 			return {
 				primary: { id: "finish", icon: "square", label },
 				secondary: null,

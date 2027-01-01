@@ -2,7 +2,8 @@
 // Copyright (C) 2025-2026 Parkis Utama
 
 import { redo, undo, undoDepth } from "@codemirror/commands";
-import { EditorSelection, type Extension } from "@codemirror/state";
+import { indentUnit } from "@codemirror/language";
+import { EditorSelection, type Extension, Text } from "@codemirror/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	finishActivity,
@@ -14,7 +15,7 @@ import {
 	type StartPrompt,
 } from "@/capabilities/features/journaling/start-time-modal";
 import { readJournalDay } from "@/cm6/journal-day";
-import type { JournalTime } from "@/cm6/journal-entry";
+import { type JournalTime, scanJournalLines } from "@/cm6/journal-entry";
 import { outlinerFocusEffect } from "@/cm6/outliner/effects";
 import { type JournalEditor, journalEditor } from "./fixtures/journal-editor";
 import { FakeDocument, type FakeElement } from "./fixtures/toolbar-dom";
@@ -146,7 +147,7 @@ describe("JF-A1 one full cycle", () => {
 		await step(e, () => finish(e, at(11, 10)), `${done}|`, false);
 		expect(running(e, t(11, 10))).toBeNull();
 		expect(day(e, t(11, 10)).lastTime).toEqual(t(11, 10));
-		type(e, "\n  - Lebih lancar");
+		type(e, "\n  - Lebih lancar\n- ");
 
 		await step(e, () => start(e, at(11, 15)), `${done}\n  - Lebih lancar\n- [ ] 11:15 |`);
 		expect(running(e, t(11, 15))).toEqual(t(11, 15));
@@ -156,13 +157,17 @@ describe("JF-A1 one full cycle", () => {
 describe("JF-A2 logging after the fact", () => {
 	it("continues from a changed end without gap or overlap", async () => {
 		const e = editor("- 08:00–09:00 a|");
-		await step(e, () => log(e, at(11)), "- 08:00–09:00 a\n- |09:00|–11:00 ");
+		await step(e, () => log(e, at(11)), "- 08:00–09:00 a\n- [x] |09:00|–11:00 ");
 		expect(day(e, t(11)).lastTime).toEqual(t(11));
 		const from = e.text().indexOf("11:00");
 		e.cm.dispatch({ changes: { from, to: from + 5, insert: "10:15" } });
 		e.cm.dispatch({ selection: { anchor: e.text().length } });
 		type(e, "b");
-		await step(e, () => log(e, at(11)), "- 08:00–09:00 a\n- 09:00–10:15 b\n- |10:15|–11:00 ");
+		await step(
+			e,
+			() => log(e, at(11)),
+			"- 08:00–09:00 a\n- [x] 09:00–10:15 b\n- [x] |10:15|–11:00 ",
+		);
 		expect(day(e, t(11)).entries.map((entry) => [entry.time.start, entry.time.end])).toEqual([
 			[t(8), t(9)],
 			[t(9), t(10, 15)],
@@ -174,12 +179,12 @@ describe("JF-A2 logging after the fact", () => {
 		const e = editor("- 08:00–09:00 a|");
 		await log(e, at(13));
 		type(e, "12:30");
-		expect(e.text()).toBe("- 08:00–09:00 a\n- 12:30–13:00 ");
+		expect(e.text()).toBe("- 08:00–09:00 a\n- [x] 12:30–13:00 ");
 	});
 
 	it("starts from the start of an entry that has one time", async () => {
 		const e = editor("- 09:42 note|");
-		await step(e, () => log(e), "- 09:42 note\n- |09:42|–09:45 ");
+		await step(e, () => log(e), "- 09:42 note\n- [x] |09:42|–09:45 ");
 	});
 });
 
@@ -202,27 +207,30 @@ describe("starting the task on the caret's line", () => {
 		expect(running(e, t(9, 45))).toEqual(t(9, 45));
 	});
 
+	it("keeps an unused reflection that holds text below it apart", async () => {
+		const e = editor("- a|\n- 08:00–09:00 b\n  - \nText");
+		await step(e, () => start(e), "- [ ] 09:45 a|\n- 08:00–09:00 b\n  - \nText");
+	});
+
 	it("also drops an unused reflection elsewhere", async () => {
 		const e = editor("- a|\n- 08:00–09:00 b\n  - ");
 		await step(e, () => start(e), "- [ ] 09:45 a|\n- 08:00–09:00 b");
 	});
 
 	it.each([
-		["a finished entry", "- [x] 08:00–09:00 a|"],
-		["a range", "- 08:00–09:00 a|"],
+		["a finished task without a time", "- [x] a|"],
 		["a loose range", "- 08:00-09:00 a|"],
 		["a loose range after two spaces", "-  08:00-09:00 a|"],
 		["another checkbox state", "- [-] a|"],
 		["another checkbox state after two spaces", "-  [x] a|"],
-		["a nested bullet", "- 08:00 a\n  - b|"],
 	])("adds a line below %s instead", async (_name, before) => {
 		const e = editor(before);
 		await step(e, () => start(e), `${before.replace("|", "")}\n- [ ] 09:45 |`);
 	});
 
-	it("still refuses while another activity runs", async () => {
-		const e = editor("- a|\n- [ ] 09:00 b");
-		await expectRefusal(e, () => start(e), /since 09:00: b/);
+	it("is not blocked by a forgotten open task below", async () => {
+		const e = editor("- a|\n- [ ] 08:00 old\n- [ ] 09:00 b");
+		await step(e, () => start(e), "- [ ] 09:45 a|\n- [ ] 08:00 old\n- [x] 09:00–09:45 b");
 	});
 });
 
@@ -233,12 +241,12 @@ describe("where a new entry goes", () => {
 		["frontmatter and a final newline", "---\na: 1\n---\n|", "---\na: 1\n---\n", ""],
 		["a note ending in a paragraph", "Some text|", "Some text\n", ""],
 		["an entry followed by a heading", "- 08:00 a\n## Next|", "- 08:00 a\n", "\n\n## Next"],
-		["a subtree", "- 08:00 a\n  - b|\n\nText", "- 08:00 a\n  - b\n", "\n\nText"],
+		["a subtree", "- 08:00 a\n  - b\n\nText|", "- 08:00 a\n  - b\n", "\n\nText"],
 		[
 			"a future plan",
-			"- 08:00 a\n  - b|\n- [ ] 15:00 plan",
+			"- 08:00 a\n  - b\n- [ ] 15:00 plan\n\nText|",
 			"- 08:00 a\n  - b\n",
-			"\n- [ ] 15:00 plan",
+			"\n- [ ] 15:00 plan\n\nText",
 		],
 	] as const;
 
@@ -254,14 +262,14 @@ describe("where a new entry goes", () => {
 	});
 
 	it("separates a paragraph that follows the previous entry directly", async () => {
-		const e = editor("- 08:00 a\n  - |\nText");
+		const e = editor("- 08:00 a\n  - \nText|");
 		await step(e, () => start(e), "- 08:00 a\n- [ ] 09:45 |\n\nText");
 	});
 
 	it.each(cases.slice(0, 4))("logs in %s after asking", async (_name, before, head) => {
 		const e = editor(before);
 		const prompt = answer(t(9, 35));
-		await step(e, () => log(e, at(9, 45), prompt), `${head}- |09:35|–09:45 `);
+		await step(e, () => log(e, at(9, 45), prompt), `${head}- [x] |09:35|–09:45 `);
 		expect(prompt.mock.calls[0]?.[1]).toEqual({ now: t(9, 45) });
 		expect(day(e, t(9, 45)).lastTime).toEqual(t(9, 45));
 	});
@@ -281,16 +289,16 @@ describe("where a new entry goes", () => {
 describe("unused reflection", () => {
 	it.each([
 		["start", (e: JournalEditor) => start(e), "- [ ] 09:45 |"],
-		["log", (e: JournalEditor) => log(e), "- |09:00|–09:45 "],
+		["log", (e: JournalEditor) => log(e), "- [x] |09:00|–09:45 "],
 	])("is removed by %s in the same step", async (_name, action, line) => {
-		const e = editor("- 08:00–09:00 a\n  - b\n  - |\n\nText");
+		const e = editor("- 08:00–09:00 a\n  - b\n  - \n\nText|");
 		await step(e, () => action(e), `- 08:00–09:00 a\n  - b\n${line}\n\nText`);
 		expect(day(e, t(9, 45)).emptyReflection).toBeNull();
 	});
 
-	it("is removed when nothing else is nested", async () => {
+	it("is started, not removed, when the caret is on it", async () => {
 		const e = editor("- 08:00 a\n\t- |");
-		await step(e, () => start(e), "- 08:00 a\n- [ ] 09:45 |");
+		await step(e, () => start(e), "- 08:00 a\n\t- [ ] 09:45 |");
 	});
 });
 
@@ -332,10 +340,21 @@ describe("finish activity", () => {
 });
 
 describe("refusals of their own", () => {
-	it("start names the running activity and leaves the caret", async () => {
-		const e = editor("- [ ] 09:00 Writing the second chapter of the long book draft|\n- 09:10 x");
-		await expectRefusal(e, () => start(e), /since 09:00: Writing the second chapter.*…/);
-		expect(notices[0]).not.toContain("book draft");
+	it("start on the running activity says it is running", async () => {
+		const e = editor("- [ ] Task\n  - [ ] 09:00 Writing|\n- 09:10 x");
+		await expectRefusal(e, () => start(e), /already running since 09:00/);
+	});
+
+	it("switching waits a minute", async () => {
+		const e = editor("- [ ] 09:45 a\n- b|");
+		await expectRefusal(e, () => start(e), /less than a minute.*[Ss]witch/);
+	});
+
+	it("switching is refused when the running activity is outside the focused outline", async () => {
+		const e = editor("- [ ] 09:00 a\n- b|");
+		const line = e.cm.state.doc.line(2);
+		e.cm.dispatch({ effects: outlinerFocusEffect.of({ from: line.from, to: line.to }) });
+		await expectRefusal(e, () => start(e), /focused outline/);
 	});
 
 	it("log finished waits for the running activity to be finished", async () => {
@@ -416,7 +435,7 @@ describe("midnight", () => {
 		const prompt = answer(t(0, 5));
 		await log(e, at(0, 10), prompt);
 		expect(prompt).toHaveBeenCalledTimes(1);
-		expect(e.text()).toContain("\n- 00:05–00:10 ");
+		expect(e.text()).toContain("\n- [x] 00:05–00:10 ");
 	});
 });
 
@@ -435,7 +454,7 @@ describe("log finished prompt", () => {
 		const clock = vi.fn(at(9, 45));
 		await log(e, clock, answer(t(9)));
 		expect(clock).toHaveBeenCalledTimes(1);
-		expect(e.text()).toBe("- 09:00–09:45 ");
+		expect(e.text()).toBe("- [x] 09:00–09:45 ");
 	});
 
 	it.each<[string, (e: JournalEditor) => void]>([
@@ -466,7 +485,7 @@ describe("log finished prompt", () => {
 	it("writes once when two prompts are answered", async () => {
 		const e = editor("|");
 		await Promise.all([log(e, at(9, 45), answer(t(9))), log(e, at(9, 45), answer(t(9)))]);
-		expect(e.text()).toBe("- 09:00–09:45 ");
+		expect(e.text()).toBe("- [x] 09:00–09:45 ");
 		expect(notices).toHaveLength(1);
 	});
 });
@@ -552,5 +571,406 @@ describe("start time modal", () => {
 		const m = open();
 		dismiss(m);
 		expect(await m.result).toBeNull();
+	});
+});
+
+const TAB = indentUnit.of("\t");
+const FOUR = indentUnit.of("    ");
+
+/** Rows of [name, before, after, editor extension] */
+type Case = [string, string, string, Extension?];
+
+describe("sessions: a line without a range or child sessions", () => {
+	it.each<Case>([
+		["a nested bullet", "- Task\n    - Out|line", "- [ ] Task\n    - [ ] 09:45 Out|line"],
+		["a numbered child", "1. Task\n   1. a|", "1. [ ] Task\n   1. [ ] 09:45 a|"],
+		["a tab child", "- Task\n\t- a|", "- [ ] Task\n\t- [ ] 09:45 a|"],
+		["a grandchild", "- G\n  - P\n    - c|", "- G\n  - [ ] P\n    - [ ] 09:45 c|"],
+		["a noted time", "- p\n  - 09:00 a|", "- [ ] p\n  - [ ] 09:45 a|"],
+		["an empty child", "- p\n  - |", "- [ ] p\n  - [ ] 09:45 |"],
+		["under a checked task", "- [x] P ^p\n  - a| ^c", "- [ ] P ^p\n  - [ ] 09:45 a| ^c"],
+		["under an open task", "- [ ] P\n  - a|", "- [ ] P\n  - [ ] 09:45 a|"],
+		[
+			"under a task with a range",
+			"- [x] 08:00–09:00 P ^p\n    - note\n    - a|",
+			"- [ ] P ^p\n    - [x] 08:00–09:00\n    - note\n    - [ ] 09:45 a|",
+		],
+		[
+			"under an old entry with a range",
+			"- 08:00–09:00 P\n\t- a|\nText",
+			"- [ ] P\n\t- [x] 08:00–09:00\n\t- [ ] 09:45 a|\nText",
+		],
+		[
+			"under a range with a continuation line",
+			"- 08:00–09:00 P\n  more\n\n  - a|",
+			"- [ ] P\n  more\n  - [x] 08:00–09:00\n\n  - [ ] 09:45 a|",
+		],
+		["under a noted time", "- 08:00 P\n  - a|", "- 08:00 P\n  - [ ] 09:45 a|"],
+		["under a plan", "- [ ] 15:00 P\n  - a|", "- [ ] 15:00 P\n  - [ ] 09:45 a|"],
+		["under another state", "- [-] P\n  - a|", "- [-] P\n  - [ ] 09:45 a|"],
+		["under a loose range", "- 08:00-09:00 P\n  - a|", "- 08:00-09:00 P\n  - [ ] 09:45 a|"],
+	])("starts %s in place", async (_name, before, after) => {
+		const e = editor(before);
+		await step(e, () => start(e), after);
+		expect(running(e, t(9, 45))).toEqual(t(9, 45));
+	});
+});
+
+describe("sessions: resuming", () => {
+	it.each<Case>([
+		[
+			"a finished task",
+			"- [x] 08:00–09:00 Write| ^id",
+			"- [ ] Write ^id\n  - [x] 08:00–09:00\n  - [ ] 09:45 |",
+		],
+		["an old entry", "- 08:00–09:00 a|", "- [ ] a\n  - [x] 08:00–09:00\n  - [ ] 09:45 |"],
+		["a bare range", "- 08:00–09:00|", "- [ ] \n  - [x] 08:00–09:00\n  - [ ] 09:45 |"],
+		[
+			"an open range with grandchildren above a paragraph",
+			"- [ ] 08:00–09:00 a|\n\t- note ^n\n\t\t- deep\n# H",
+			"- [ ] a\n\t- [x] 08:00–09:00\n\t- note ^n\n\t\t- deep\n\t- [ ] 09:45 |\n\n# H",
+		],
+		[
+			"a task right above a paragraph",
+			"- 08:00–09:00 a|\n\nText",
+			"- [ ] a\n  - [x] 08:00–09:00\n  - [ ] 09:45 |\n\nText",
+		],
+		[
+			"a numbered task",
+			"10. [x] 08:00–09:00 a|",
+			"10. [ ] a\n    - [x] 08:00–09:00\n    - [ ] 09:45 |",
+		],
+		["with tabs", "- [x] 08:00–09:00 a|", "- [ ] a\n\t- [x] 08:00–09:00\n\t- [ ] 09:45 |", TAB],
+		[
+			"with four spaces, nested",
+			"- P\n    - [x] 08:00–09:00 a|",
+			"- [ ] P\n    - [ ] a\n        - [x] 08:00–09:00\n        - [ ] 09:45 |",
+			FOUR,
+		],
+		[
+			"under a range of its own",
+			"- 07:00–08:00 P\n  - [x] 08:00–09:00 a|",
+			"- [ ] P\n  - [x] 07:00–08:00\n  - [ ] a\n    - [x] 08:00–09:00\n    - [ ] 09:45 |",
+		],
+		[
+			"a range across midnight",
+			"- [x] 23:00–01:00 s|",
+			"- [ ] s\n  - [x] 23:00–01:00\n  - [ ] 09:45 |",
+		],
+		[
+			"a task with sessions and reflections between them",
+			"- [x] Task|\n    - [x] 08:00–09:00 part\n        - thought\n    - between\n    - [x] 09:00–09:10\n- next",
+			"- [ ] Task\n    - [x] 08:00–09:00 part\n        - thought\n    - between\n    - [x] 09:00–09:10\n    - [ ] 09:45 |\n- next",
+		],
+		[
+			"a plain bullet with sessions",
+			"- Task|\n  - [x] 08:00–09:00",
+			"- [ ] Task\n  - [x] 08:00–09:00\n  - [ ] 09:45 |",
+		],
+		[
+			"a noted time with sessions, unchanged",
+			"- 08:00 Task|\n  - [x] 08:00–09:00",
+			"- 08:00 Task\n  - [x] 08:00–09:00\n  - [ ] 09:45 |",
+		],
+		[
+			"a range that already has sessions",
+			"- [x] 07:00–08:00 Task|\n  - [x] 08:00–09:00",
+			"- [ ] Task\n  - [x] 07:00–08:00\n  - [x] 08:00–09:00\n  - [ ] 09:45 |",
+		],
+		[
+			"the parent of a bare session",
+			"- [x] Task\n  - [x] 08:00–09:00|",
+			"- [ ] Task\n  - [x] 08:00–09:00\n  - [ ] 09:45 |",
+		],
+		[
+			"the parent of a bare session with a block ID",
+			"- 07:00–08:00 Task\n  - [x] 08:00–09:00 ^s|",
+			"- [ ] Task\n  - [x] 07:00–08:00\n  - [x] 08:00–09:00 ^s\n  - [ ] 09:45 |",
+		],
+		[
+			"a nested parent of a bare session",
+			"- G\n  - Task\n    - [x] 08:00–09:00|",
+			"- [ ] G\n  - [ ] Task\n    - [x] 08:00–09:00\n    - [ ] 09:45 |",
+		],
+		[
+			"a task whose only child is an unused reflection",
+			"- 08:00–09:00 a|\n  - ",
+			"- [ ] a\n  - [x] 08:00–09:00\n  - [ ] 09:45 |",
+		],
+	])("resumes %s", async (_name, before, after, extension) => {
+		const e = editor(before, extension);
+		await step(e, () => start(e), after);
+		expect(running(e, t(9, 45))).toEqual(t(9, 45));
+	});
+
+	it("keeps every session when resumed twice around another task", async () => {
+		const e = editor("- [x] 08:00–08:30 Draft| ^d\n- Mail");
+		await step(
+			e,
+			() => start(e, at(8, 40)),
+			"- [ ] Draft ^d\n  - [x] 08:00–08:30\n  - [ ] 08:40 |\n- Mail",
+		);
+		e.cm.dispatch({ selection: { anchor: e.text().length } });
+		await step(
+			e,
+			() => start(e, at(8, 50)),
+			"- [ ] Draft ^d\n  - [x] 08:00–08:30\n  - [x] 08:40–08:50 \n- [ ] 08:50 Mail|",
+		);
+		e.cm.dispatch({ selection: { anchor: 3 } });
+		await step(
+			e,
+			() => start(e, at(9, 0)),
+			"- [ ] Draft ^d\n  - [x] 08:00–08:30\n  - [x] 08:40–08:50 \n  - [ ] 09:00 |\n- [x] 08:50–09:00 Mail",
+		);
+	});
+});
+
+describe("sessions: uneven or fenced trees", () => {
+	it.each<Case>([
+		[
+			"a parent whose first child is indented deeper",
+			"- 08:00–09:00 p\n    - a\n  - b|",
+			"- [ ] p\n    - [x] 08:00–09:00\n    - a\n  - [ ] 09:45 b|",
+		],
+		[
+			"a task whose first child is indented deeper",
+			"- 08:00–09:00 p|\n    - a\n  - b",
+			"- [ ] p\n    - [x] 08:00–09:00\n    - a\n  - b\n  - [ ] 09:45 |",
+		],
+	])("keeps the siblings of %s level", async (_name, before, after) => {
+		const e = editor(before);
+		await step(e, () => start(e), after);
+	});
+
+	it("leaves a parent line that opens a code block alone", async () => {
+		const e = editor("- ```\n  x\n  ```\n  - a|");
+		await step(e, () => start(e), "- ```\n  x\n  ```\n  - [ ] 09:45 a|");
+	});
+
+	it("does not resume through a parent line that opens a code block", async () => {
+		const e = editor("- ```\n  x\n  ```\n  - [x] 08:00–09:00|");
+		await step(e, () => start(e), "- ```\n  x\n  ```\n  - [x] 08:00–09:00\n- [ ] 09:45 |");
+	});
+});
+
+describe("sessions: switching", () => {
+	it.each<Case>([
+		[
+			"from a child to its sibling",
+			"- [ ] T\n  - [ ] 09:00 a\n  - b|",
+			"- [ ] T\n  - [x] 09:00–09:45 a\n  - [ ] 09:45 b|",
+		],
+		[
+			"from a child to its parent",
+			"- [ ] T|\n  - [ ] 09:00 a",
+			"- [ ] T\n  - [x] 09:00–09:45 a\n  - [ ] 09:45 |",
+		],
+		[
+			"from a parent to its child",
+			"- [ ] 09:00 T\n  - a|",
+			"- [ ] T\n  - [x] 09:00–09:45\n  - [ ] 09:45 a|",
+		],
+		[
+			"to a tree above",
+			"- A|\n- [ ] B\n  - [ ] 09:00 b",
+			"- [ ] 09:45 A|\n- [ ] B\n  - [x] 09:00–09:45 b",
+		],
+		[
+			"to a tree below",
+			"- [ ] A\n  - [ ] 09:00 a\n- B\n  - b|",
+			"- [ ] A\n  - [x] 09:00–09:45 a\n- [ ] B\n  - [ ] 09:45 b|",
+		],
+		[
+			"to a new line from a paragraph",
+			"- [ ] A\n  - [ ] 09:00 a\n\nText|",
+			"- [ ] A\n  - [x] 09:00–09:45 a\n- [ ] 09:45 |\n\nText",
+		],
+		[
+			"from the parent of a bare session",
+			"- [ ] 09:00 T\n  - [x] 08:00–08:30|",
+			"- [ ] T\n  - [x] 09:00–09:45\n  - [x] 08:00–08:30\n  - [ ] 09:45 |",
+		],
+	])("finishes the old one %s", async (_name, before, after) => {
+		const e = editor(before);
+		await step(e, () => start(e), after);
+		expect(running(e, t(9, 45))).toEqual(t(9, 45));
+	});
+
+	it("leaves a parent with an older open time alone", async () => {
+		const e = editor("- [ ] 08:00 P\n  - a|\n- [ ] 09:00 b");
+		await step(e, () => start(e), "- [ ] 08:00 P\n  - [ ] 09:45 a|\n- [x] 09:00–09:45 b");
+	});
+
+	it("switches when the note was just opened", async () => {
+		const e = editor("- [ ] 09:00 a|");
+		await step(
+			e,
+			() => startActivity(e.tm, e.view, at(9, 45), false),
+			"- [x] 09:00–09:45 a\n- [ ] 09:45 |",
+		);
+	});
+});
+
+describe("sessions: a new line instead", () => {
+	it.each<Case>([
+		["a continuation line", "- a\n  more|", "- a\n  more\n- [ ] 09:45 |"],
+		["another state in a child", "- a\n  - [-] b|", "- a\n  - [-] b\n- [ ] 09:45 |"],
+		[
+			"a loose range in a child",
+			"- a\n  - 08:00-09:00 b|",
+			"- a\n  - 08:00-09:00 b\n- [ ] 09:45 |",
+		],
+		[
+			"a bare session under another state",
+			"- [-] a\n  - [x] 08:00–09:00|",
+			"- [-] a\n  - [x] 08:00–09:00\n- [ ] 09:45 |",
+		],
+	])("writes below the tree from %s", async (_name, before, after) => {
+		const e = editor(before);
+		await step(e, () => start(e), after);
+		expect(running(e, t(9, 45))).toEqual(t(9, 45));
+	});
+});
+
+describe("sessions: finishing and midnight", () => {
+	it("changes only the running line of a nested session", async () => {
+		const e = editor("- [ ] T|\n    - [ ] 09:00 a ^a\n        - why\n    - [ ] 15:00 p");
+		await step(
+			e,
+			() => finish(e),
+			"- [ ] T|\n    - [x] 09:00–09:45 a ^a\n        - why\n    - [ ] 15:00 p",
+			false,
+		);
+	});
+
+	it("refuses to log while a nested session runs", async () => {
+		const e = editor("- [ ] T\n  - [ ] 09:00 a|");
+		await expectRefusal(e, () => log(e), /[Ff]inish/);
+	});
+
+	it("starts a child under yesterday's open time", async () => {
+		const e = editor("- [ ] 23:50 late\n  - a|");
+		await step(e, () => start(e, at(0, 10)), "- [ ] 23:50 late\n  - [ ] 00:10 a|");
+	});
+});
+
+describe("sessions: random trees", () => {
+	/** Deterministic, so a failure can be replayed from its seed */
+	function random(seed: number) {
+		let state = seed;
+		return (limit: number) => {
+			state = (state * 48_271) % 2_147_483_647;
+			return state % limit;
+		};
+	}
+
+	function generate(next: (limit: number) => number) {
+		const unit = ["  ", "    ", "\t"][next(3)] as string;
+		const rows: string[] = [];
+		let depth = 0;
+		let open = false;
+		for (let i = 0; i < 2 + next(7); i++) {
+			depth = i === 0 ? 0 : next(Math.min(depth + 2, 4));
+			const hour = `0${next(8)}`;
+			const time = [
+				"",
+				"",
+				`[x] ${hour}:00–${hour}:30 `,
+				`[ ] `,
+				`[x] `,
+				`${hour}:10–${hour}:20 `,
+				`${hour}:40 `,
+			][next(7)] as string;
+			const begins: boolean = !open && next(6) === 0;
+			open ||= begins;
+			const box = begins ? `[ ] ${hour}:50 ` : time;
+			const words = next(6) === 0 && box.includes("–") ? "" : `w${i}w ^id${i}`;
+			// Siblings do not always line up.
+			const uneven = depth > 0 && unit !== "\t" && next(5) === 0 ? " " : "";
+			rows.push(`${unit.repeat(depth)}${uneven}- ${box}${words}`);
+			const extra = next(8);
+			if (extra === 0) {
+				rows.push(`${unit.repeat(depth)}  more${i}`);
+			} else if (extra === 1) {
+				rows.push("", `text${i}`);
+			}
+		}
+		return { source: rows.join("\n"), unit };
+	}
+
+	const words = (source: string): string[] => source.match(/w\d+w|\^id\d+|more\d+|text\d+/g) ?? [];
+	const ranges = (source: string): string[] => source.match(/\d\d:\d\d–\d\d:\d\d/g) ?? [];
+
+	/** Which named item each named item sits under */
+	function tree(source: string, tabSize: number): string[] {
+		const rows = source.split("\n");
+		const { lines } = scanJournalLines(Text.of(rows), tabSize);
+		const name = (number: number) => /w\d+w/.exec(rows[number - 1] ?? "")?.[0];
+		return rows.flatMap((_row, index) => {
+			let item = lines[index + 1]?.item;
+			const own = item?.first === index + 1 ? name(index + 1) : undefined;
+			if (!own) {
+				return [];
+			}
+			for (item = item?.parent ?? null; item && !name(item.first); item = item.parent) {}
+			return [`${own} under ${item ? name(item.first) : "the note"}`];
+		});
+	}
+
+	it("keeps all text, runs the right session and undoes in one step", () => {
+		const done = { start: 0, switch: 0, finish: 0 };
+		for (let seed = 1; seed <= 600; seed++) {
+			const next = random(seed);
+			const { source, unit } = generate(next);
+			const e = editor("|", indentUnit.of(unit));
+			e.cm.dispatch({ changes: { from: 0, insert: source } });
+			const line = e.cm.state.doc.line(1 + next(e.cm.state.doc.lines));
+			e.cm.dispatch({ selection: { anchor: line.from + next(line.length + 1) } });
+			const read = readJournalDay(e.cm.state.doc, t(9, 45), e.cm.state.tabSize);
+			const before = read.ok ? read.day.running : null;
+			const finishing = next(4) === 0;
+			const depth = undoDepth(e.cm.state);
+			const dispatch = vi.spyOn(e.cm, "dispatch");
+			notices.length = 0;
+			if (finishing) {
+				finish(e);
+			} else {
+				start(e);
+			}
+			const context = `seed ${seed} line ${line.number}\n${source}\n---\n${e.text()}`;
+			const calls = dispatch.mock.calls.length;
+			dispatch.mockRestore();
+			if (notices.length) {
+				expect(e.text(), context).toBe(source);
+				expect(calls, context).toBe(0);
+				continue;
+			}
+			expect(calls, context).toBe(1);
+			expect(undoDepth(e.cm.state), context).toBe(depth + 1);
+			const after = e.text();
+			expect(words(after), context).toEqual(words(source));
+			const { tabSize } = e.cm.state;
+			expect(tree(after, tabSize), context).toEqual(tree(source, tabSize));
+			const kept = ranges(after);
+			for (const range of ranges(source)) {
+				expect(kept, context).toContain(range);
+				kept.splice(kept.indexOf(range), 1);
+			}
+			const now = day(e, t(9, 45));
+			const ended = ranges(after).filter((range) => range.endsWith("–09:45"));
+			expect(ended.length, context).toBe(before ? 1 : 0);
+			if (finishing) {
+				done.finish++;
+				expect(now.running?.time.start, context).not.toEqual(t(9, 45));
+			} else {
+				done[before ? "switch" : "start"]++;
+				expect(now.running?.time.start, context).toEqual(t(9, 45));
+				expect(after.match(/\[ \] 09:45/g), context).toHaveLength(1);
+			}
+			undo(e.cm);
+			expect(e.text(), context).toBe(source);
+		}
+		expect(Math.min(done.start, done.switch, done.finish)).toBeGreaterThan(10);
+		notices.length = 0;
 	});
 });

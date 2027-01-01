@@ -308,6 +308,18 @@ describe("docks on other notes", () => {
 	});
 });
 
+describe("the total of a task", () => {
+	it("joins the tooltip once the task has an ended session", () => {
+		const w = setup({ today: "- [ ] Task\n  - [x] 07:00–07:42 a\n  - [ ] 08:20 b" });
+		const pane = w.open(PATH);
+		w.flush();
+		expect(label(pane)).toBe("Finish · 12 min (54 min total)");
+		pane.type("- [ ] Task\n  - [ ] 08:20 b");
+		w.flush();
+		expect(label(pane)).toBe("Finish · 12 min");
+	});
+});
+
 describe("clicking", () => {
 	it("starts, finishes and logs, leaving the editor focused", async () => {
 		const w = setup();
@@ -327,7 +339,7 @@ describe("clicking", () => {
 		clock(9, 30);
 		secondary(pane).click();
 		await settle();
-		expect(pane.text()).toBe("- [x] 08:32–09:00 \n- 09:00–09:30 ");
+		expect(pane.text()).toBe("- [x] 08:32–09:00 \n- [x] 09:00–09:30 ");
 		expect(notices).toEqual([]);
 	});
 
