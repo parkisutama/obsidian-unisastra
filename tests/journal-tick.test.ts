@@ -144,6 +144,21 @@ describe("a direct tick of the running activity", () => {
 	});
 
 	it.each([
+		["a child", "- [ ] Task\n    - [ ] 09:55 a", "- [ ] Task\n    - [x] 09:55–11:10 a"],
+		[
+			"a grandchild under a timed parent",
+			"- [ ] 09:00 p\n\t- [ ] q\n\t\t- [ ] 09:55 a\n- 11:00 note",
+			"- [ ] 09:00 p\n\t- [ ] q\n\t\t- [x] 09:55–11:10 a\n- 11:00 note",
+		],
+	])("fills a running session that is %s", (_name, before, after) => {
+		const e = editor(before);
+		tick(e);
+		expect(e.text()).toBe(after);
+		undo(e.cm);
+		expect(e.text()).toBe(before);
+	});
+
+	it.each([
 		["before the box", "|- [ ] 09:55 Draft", "|- [x] 09:55–11:10 Draft"],
 		["right after the start time", "- [ ] 09:55| Draft", "- [x] 09:55|–11:10 Draft"],
 		["at the start of the text", "- [ ] 09:55 |Draft", "- [x] 09:55–11:10 |Draft"],
@@ -257,7 +272,8 @@ describe("passes through unchanged", () => {
 		["a plan for later", "- [ ] 15:00 a", "15:00"],
 		["an earlier open task", `- [ ] 08:00 old\n${DRAFT}`, "08:00"],
 		["a range already present", "- [ ] 09:00–09:30 a", "09:00"],
-		["a sub-item", `${DRAFT}\n  - [ ] 10:00 sub`, "10:00"],
+		["a parent of the running sub-item", `${DRAFT}\n  - [ ] 10:00 sub`, "09:55"],
+		["a timed thought below", `- [ ] 09:00 a\n  - 10:00 thought\n${DRAFT}`, "09:00"],
 		["a code block", "```\n- [ ] 09:55 a\n```", "09:55"],
 		["a note the reader rejects", "- [ ] 09:55 a\n- 09:00–09:00 b", "09:55"],
 		["a checkbox without a time", `- [ ] todo\n${DRAFT}`, "todo"],

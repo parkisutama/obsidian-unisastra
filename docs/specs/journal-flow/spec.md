@@ -81,7 +81,8 @@ JF-07 di tempat yang berbeda. Jurnal ini tempat menyadari atensi, bukan pengelol
   checkbox berjam di tingkat mana pun, dan rentang tingkat atas tanpa checkbox dari versi lama. Baru
   selesai menulis `- [x] mulai–selesai`. Jam otomatis tidak lagi berlaku pada checkbox, karena
   checkbox tanpa jam adalah niat yang belum dimulai.
-- **JF-11 Kegiatan berjalan** adalah sesi terbuka terakhir di tingkat mana pun. Hanya satu.
+- **JF-11 Kegiatan berjalan** adalah sesi terbuka dengan jam mulai terbaru, di tingkat
+  mana pun. Sesi lama yang lupa ditutup tidak menghalanginya.
 - **JF-12 Mulai di tingkat mana pun** mengubah baris kursor di tempat. Induk langsungnya menjadi
   `- [ ]` tanpa jam. Bila induk sudah punya rentang, rentang itu pindah menjadi anak pertama. Induk
   berupa bullet biasa dengan satu jam, atau rencana untuk nanti, tidak diubah.
@@ -94,7 +95,7 @@ JF-07 di tempat yang berbeda. Jurnal ini tempat menyadari atensi, bukan pengelol
   yang sedang berjalan juga menolak.
 - **JF-15 Selesai** hanya mencentang sesinya. Induk dicentang sendiri oleh pengguna.
 - **JF-16 Ikon tanpa teks.** Dock menampilkan ikon Mulai, atau ikon Selesai berwarna aksen. Durasi sesi
-  dan total tugas hanya ada di tooltip, misalnya `Finish · 12 min (54 total)`. Total tidak ditulis ke
+  dan total tugas hanya ada di tooltip, misalnya `Finish · 12 min (54 min total)`. Total tidak ditulis ke
   catatan, karena rentang dari awal sampai akhir ikut menghitung jeda.
 - **JF-17 Tanpa jeda.** Tidak ada tombol Pause. Jeda terlihat dari selisih jam, atau ditulis pengguna
   sebagai kegiatan sendiri.
@@ -109,7 +110,7 @@ sesi lanjutan dapat berada di atas entri yang lebih baru.
 | Lupa menekan Selesai | Plugin tidak menebak. Tombol tetap menampilkan Selesai dan jam dapat diedit. |
 | Kegiatan melewati tengah malam | Tombol menunjuk entri kemarin. Pengguna mengisi jam selesai lewat Set duration. |
 | Ada jeda seperti makan siang | Baru selesai menyeleksi jam mulai, sehingga jam yang benar dapat langsung diketik. |
-| Beberapa checkbox berjam masih kosong | Hanya yang terakhir dianggap berjalan. |
+| Beberapa checkbox berjam masih kosong | Hanya yang paling baru dimulai dianggap berjalan. |
 | Jam entri terakhir melewati jam sekarang | Baru selesai meminta jam mulai. |
 
 ## Pendekatan yang dipertimbangkan
