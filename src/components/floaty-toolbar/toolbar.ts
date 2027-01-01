@@ -56,8 +56,6 @@ const HEADING_OPTIONS: ReadonlyArray<{
 ];
 
 const MARGIN_PX = 8;
-/** Below this pane width the guided button keeps only its icon. */
-const NARROW_PANE_PX = 360;
 const BASE = "unisastra-floaty-toolbar";
 const DOCK_CLASS = `${BASE}-dock`;
 
@@ -474,11 +472,10 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 		const box = element(`${BASE}-guided`);
 		const primary = guidedButton("guided-primary", () => model?.guided?.primary);
 		const icon = element(`${BASE}-guided-icon`, "span");
-		const text = element(`${BASE}-guided-text`, "span");
-		primary.append(icon, text);
+		primary.append(icon);
 		const secondary = guidedButton("guided-secondary", () => model?.guided?.secondary);
 		box.append(primary, secondary);
-		return { box, icon, primary, secondary, text };
+		return { box, icon, primary, secondary };
 	}
 	// Changes what differs only: replacing elements would drop focus, and tooltips flicker.
 	function setStep(
@@ -506,11 +503,9 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 			guided = createGuided();
 			root.insertBefore(guided.box, actions);
 		}
-		const { primary, icon, text, secondary } = guided;
+		const { primary, icon, secondary } = guided;
 		setStep(primary, icon, view.primary, locked);
-		if (text.textContent !== view.primary.text) {
-			text.textContent = view.primary.text;
-		}
+		primary.classList.toggle(`${BASE}-guided-active`, view.ticking);
 		secondary.hidden = !view.secondary;
 		if (view.secondary) {
 			setStep(secondary, secondary, view.secondary, locked);
@@ -607,9 +602,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 				root.classList.toggle(`${DOCK_CLASS}-unibody`, next.dockStyle === "unibody");
 				root.classList.toggle(`${DOCK_CLASS}-peek`, !next.expanded);
 				const statusBar = doc.querySelector(".status-bar")?.getBoundingClientRect() ?? null;
-				const pane = mount.getBoundingClientRect();
-				root.classList.toggle(`${DOCK_CLASS}-narrow`, pane.width < NARROW_PANE_PX);
-				const overlap = statusBarOverlapPx(pane, statusBar);
+				const overlap = statusBarOverlapPx(mount.getBoundingClientRect(), statusBar);
 				root.style.setProperty("--unisastra-dock-inset", `${overlap}px`);
 				return;
 			}

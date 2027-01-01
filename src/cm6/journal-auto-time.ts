@@ -9,8 +9,8 @@ import { isTopLevelItem } from "./journal-day";
 /** The note's path when the editor in this state may get an automatic time on `date` */
 export type AutoTimeAllowed = (state: EditorState, date: Date) => string | null;
 
-/** A top-level or nested marker, maybe with an empty checkbox, and nothing typed yet */
-const EMPTY_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+(?:\[ \][ \t]+)?$/;
+/** A top-level or nested bullet marker, with nothing typed yet */
+const EMPTY_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+$/;
 /** Letters, opening quotes and parentheses, and emoji. Digits and Markdown syntax never match. */
 const TRIGGER_RE = /^[\p{L}\p{Pi}\p{Extended_Pictographic}\p{Regional_Indicator}"'(„‚]/u;
 /** What auto pair brackets inserts for one keystroke, leaving the caret in between */
@@ -61,8 +61,9 @@ function firstTyped(tr: Transaction): number | null {
 }
 
 /**
- * Puts the current time in front of the first text typed into an empty bullet. It is written
- * after the keystroke, as its own transaction, so that one undo removes only the time.
+ * Puts the current time in front of the first text typed into an empty plain bullet. An empty
+ * checkbox is left alone: it is something not started yet. The time is written after the
+ * keystroke, as its own transaction, so that one undo removes only the time.
  */
 export class JournalAutoTime {
 	/** Where the typed text begins, waiting for its time */

@@ -34,9 +34,9 @@ export interface GuidedStep {
 	readonly label: string;
 }
 export interface GuidedView {
-	readonly primary: GuidedStep & { readonly text: string };
+	readonly primary: GuidedStep;
 	readonly secondary: GuidedStep | null;
-	/** The text counts minutes, so the dock redraws when the clock does. */
+	/** Something runs: the step carries the accent, and its label counts minutes with the clock. */
 	readonly ticking: boolean;
 }
 /** A fixed dock control outside the writer's action list, supplied by composition. */

@@ -31,5 +31,5 @@ Status: pending, running, blocked atau passed. Aturan ada di [peta inisiatif](..
 | JF-T07 | passed | DeepSeek V4.1 Flash Free, ditinjau. Default baru di `tests/settings.test.ts`; preset tersimpan tetap utuh, field yang hilang mengikuti default. |
 | JF-T08 | running | Dikerjakan Claude Sonnet. |
 | JF-T09 | running | Dikerjakan Claude Sonnet. |
-| JF-T10 | running | Dikerjakan DeepSeek V4.1 Flash Free. |
+| JF-T10 | passed | DeepSeek V4.1 Flash Free, ditinjau. `tests/journal-guided.test.ts` dan `tests/journal-auto-time.test.ts`. Total di tooltip menyusul setelah JF-T08. Tampilan di Obsidian belum diuji, masuk JF-END. |
 | JF-END | running | QA desktop dan popout lulus. Menunggu Android dan iOS (JF-A5), restart Obsidian (JF-A3), dan panduan pengguna. |

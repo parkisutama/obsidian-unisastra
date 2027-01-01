@@ -13,7 +13,7 @@ import { runOnToday } from "./route";
 const ACTIONS = { start: startActivity, finish: finishActivity, log: logFinished };
 
 const IDLE: GuidedView = {
-	primary: { id: "start", icon: "play", text: "Start", label: "Start journal activity" },
+	primary: { id: "start", icon: "play", label: "Start" },
 	secondary: { id: "log", icon: "history", label: "Just finished" },
 	ticking: false,
 };
@@ -66,9 +66,9 @@ export function journalGuidedControl(tm: UnisastraCore): GuidedControl {
 			if (start === null) {
 				return IDLE;
 			}
-			const text = `Finish · ${formatElapsed(minute - start)}`;
+			const label = `Finish · ${formatElapsed(minute - start)}`;
 			return {
-				primary: { id: "finish", icon: "square", text, label: text },
+				primary: { id: "finish", icon: "square", label },
 				secondary: null,
 				ticking: true,
 			};

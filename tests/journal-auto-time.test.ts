@@ -144,7 +144,6 @@ describe("the first character of an empty bullet", () => {
 		["+ |", "+ 08:15 R|"],
 		["1. |", "1. 08:15 R|"],
 		["1) |", "1) 08:15 R|"],
-		["- [ ] |", "- [ ] 08:15 R|"],
 		["-\t|", "-\t08:15 R|"],
 		["  - |", "  - 08:15 R|"],
 		["text\n\n- |\n- next", "text\n\n- 08:15 R|\n- next"],
@@ -201,6 +200,7 @@ describe("the first character of an empty bullet", () => {
 		["a paragraph", "word |"],
 		["a ticked box", "- [x] |"],
 		["another box state", "- [-] |"],
+		["an empty checkbox", "- [ ] |"],
 		["a bullet with text", "- a |"],
 		["a bullet that already has a time", "- [ ] 09:55 |"],
 		["text after the caret", "- |a"],
@@ -210,6 +210,16 @@ describe("the first character of an empty bullet", () => {
 		await e.type("R");
 		expect(e.text()).toBe(text.replace("|", "R"));
 		await control();
+	});
+
+	it("leaves an empty checkbox untimed, while a plain bullet gets one", async () => {
+		const checkbox = editor("- [ ] |");
+		await checkbox.type("R");
+		expect(checkbox.text()).toBe("- [ ] R");
+
+		const bullet = editor("- |");
+		await bullet.type("R");
+		expect(bullet.text()).toBe("- 08:15 R");
 	});
 
 	it("does nothing after startActivity wrote its own time", async () => {

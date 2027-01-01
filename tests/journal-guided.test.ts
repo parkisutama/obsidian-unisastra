@@ -89,7 +89,9 @@ type Setup = ReturnType<typeof setup>;
 const part = (pane: Pane, name: string) => pane.dock()?.find(`${ROOT}-${name}`)[0];
 const primary = (pane: Pane) => part(pane, "guided-primary") as FakeElement;
 const secondary = (pane: Pane) => part(pane, "guided-secondary") as FakeElement;
-const text = (pane: Pane) => part(pane, "guided-text")?.textContent;
+const label = (pane: Pane) => primary(pane).attributes.get("aria-label");
+const visibleText = (el: FakeElement) => [el, ...el.all()].map((node) => node.textContent).join("");
+const ACTIVE = `${ROOT}-guided-active`;
 const timers = (doc: FakeDocument) => [...doc.delays.values()];
 
 /** A timer firing: the clock has moved, the callback runs, then the frame it asked for */
@@ -110,16 +112,75 @@ describe("JF-01 the guided control", () => {
 			`${ROOT}-guided`,
 			`${ROOT}-actions`,
 		]);
-		expect(text(pane)).toBe("Start");
+		expect(label(pane)).toBe("Start");
+		expect(visibleText(primary(pane))).toBe("");
+		expect(part(pane, "guided-text")).toBeUndefined();
 		for (const button of [primary(pane), secondary(pane)]) {
 			expect(button.attributes.get("role")).toBe("button");
 			expect(button.tabIndex).toBe(0);
 			expect(button.title).toBe("");
+			expect(button.attributes.has("title")).toBe(false);
 		}
-		expect(primary(pane).attributes.get("aria-label")).toBe("Start journal activity");
 		expect(secondary(pane).attributes.get("aria-label")).toBe("Just finished");
 		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("play");
+		expect(secondary(pane).attributes.get("data-icon")).toBe("history");
+		expect(primary(pane).classes()).not.toContain(ACTIVE);
 		expect(secondary(pane).hidden).toBe(false);
+	});
+
+	it("shows no visible text in either state, only an icon and its label", () => {
+		const w = setup();
+		const pane = w.open(PATH);
+		w.flush();
+		expect(visibleText(primary(pane))).toBe("");
+		expect(label(pane)).toBe("Start");
+		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("play");
+
+		pane.type(RUNNING);
+		w.flush();
+		expect(visibleText(primary(pane))).toBe("");
+		expect(label(pane)).toBe("Finish · 32 min");
+		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("square");
+	});
+
+	it("uses the running class so the accent can mark an activity without colour alone", () => {
+		const w = setup();
+		const pane = w.open(PATH);
+		w.flush();
+		expect(primary(pane).classes()).not.toContain(ACTIVE);
+		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("play");
+
+		pane.type(RUNNING);
+		w.flush();
+		expect(primary(pane).classes()).toContain(ACTIVE);
+		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("square");
+
+		pane.type("- [x] 08:00–08:30 Reading");
+		w.flush();
+		expect(primary(pane).classes()).not.toContain(ACTIVE);
+		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("play");
+	});
+
+	it("never sets title, in either state", () => {
+		const w = setup({ today: RUNNING });
+		const pane = w.open(PATH);
+		w.flush();
+		for (const state of [RUNNING, "- [x] 08:00–08:30 Reading"]) {
+			pane.type(state);
+			w.flush();
+			expect(
+				pane
+					.dock()
+					?.all()
+					.some((el) => el.attributes.has("title")),
+			).toBe(false);
+			expect(
+				pane
+					.dock()
+					?.all()
+					.some((el) => el.title !== ""),
+			).toBe(false);
+		}
 	});
 
 	it("exists only in Journaling mode, per pane, and never in the selection toolbar", () => {
@@ -165,13 +226,14 @@ describe("JF-01 the guided control", () => {
 		["09:00", 9, 0, "Finish · 1 h 00 min"],
 		["09:05", 9, 5, "Finish · 1 h 05 min"],
 		["18:45", 18, 45, "Finish · 10 h 45 min"],
-	])("shows the running time at %s and hides Just finished", (_at, hour, minute, label) => {
+	])("shows the running label at %s and hides Just finished", (_at, hour, minute, text) => {
 		clock(hour, minute);
 		const w = setup({ today: RUNNING });
 		const pane = w.open(PATH);
 		w.flush();
-		expect(text(pane)).toBe(label);
-		expect(primary(pane).attributes.get("aria-label")).toBe(label);
+		expect(label(pane)).toBe(text);
+		expect(visibleText(primary(pane))).toBe("");
+		expect(primary(pane).classes()).toContain(ACTIVE);
 		expect(part(pane, "guided-icon")?.attributes.get("data-icon")).toBe("square");
 		expect(secondary(pane).hidden).toBe(true);
 	});
@@ -182,10 +244,12 @@ describe("JF-01 the guided control", () => {
 		w.flush();
 		pane.type(RUNNING);
 		w.flush();
-		expect(text(pane)).toBe("Finish · 32 min");
+		expect(label(pane)).toBe("Finish · 32 min");
+		expect(primary(pane).classes()).toContain(ACTIVE);
 		pane.type("- [x] 08:00–08:30 Reading");
 		w.flush();
-		expect(text(pane)).toBe("Start");
+		expect(label(pane)).toBe("Start");
+		expect(primary(pane).classes()).not.toContain(ACTIVE);
 		expect(secondary(pane).hidden).toBe(false);
 	});
 });
@@ -196,21 +260,21 @@ describe("docks on other notes", () => {
 		const other = w.open("Other.md");
 		const today = w.open(PATH);
 		w.flush();
-		expect(text(other)).toBe("Start");
+		expect(label(other)).toBe("Start");
 		today.type(RUNNING);
 		w.flush();
-		expect(text(other)).toBe("Finish · 32 min");
+		expect(label(other)).toBe("Finish · 32 min");
 		today.ready = false;
 		w.controller.detach(today.view);
 		w.flush();
-		expect(text(other)).toBe("Start");
+		expect(label(other)).toBe("Start");
 	});
 
 	it("say Start when today's note is not open", () => {
 		const w = setup({ today: RUNNING });
 		const other = w.open("Other.md");
 		w.flush();
-		expect(text(other)).toBe("Start");
+		expect(label(other)).toBe("Start");
 		expect(timers(w.doc)).toEqual([]);
 	});
 
@@ -236,7 +300,7 @@ describe("docks on other notes", () => {
 		arrange(w);
 		const pane = w.open(PATH);
 		w.flush();
-		expect(text(pane)).toBe("Start");
+		expect(label(pane)).toBe("Start");
 		primary(pane).click();
 		await settle();
 		expect(notices).toHaveLength(1);
@@ -254,7 +318,7 @@ describe("clicking", () => {
 		w.flush();
 		expect(pane.text()).toBe("- [ ] 08:32 ");
 		expect(pane.cm.focus).toHaveBeenCalled();
-		expect(text(pane)).toBe("Finish · 0 min");
+		expect(label(pane)).toBe("Finish · 0 min");
 		clock(9, 0);
 		primary(pane).click();
 		await settle();
@@ -314,7 +378,7 @@ describe("clicking", () => {
 		w.flush();
 		expect(pane.file).toBe(PATH);
 		expect(pane.text()).toBe("- [ ] 08:32 ");
-		expect(text(pane)).toBe("Finish · 0 min");
+		expect(label(pane)).toBe("Finish · 0 min");
 		expect(notices).toEqual([]);
 	});
 
@@ -359,7 +423,7 @@ describe("clicking", () => {
 		const pane = w.open("Other.md");
 		w.open(PATH);
 		w.flush();
-		expect(text(pane)).toBe("Finish · 32 min");
+		expect(label(pane)).toBe("Finish · 32 min");
 		expect(primary(pane).attributes.get("aria-disabled")).toBe("true");
 		primary(pane).click();
 		await settle();
@@ -411,16 +475,18 @@ describe("dock appearance", () => {
 		expect(part(pane, "guided")?.parent).toBe(pane.dock());
 	});
 
-	it("drops its text in a narrow pane and takes it back", () => {
+	it("keeps the same icon-only button in a narrow pane", () => {
 		const w = setup();
 		const pane = w.open(PATH);
 		pane.container.box = { ...pane.container.box, width: 320 };
 		w.flush();
-		expect(pane.dock()?.classes()).toContain(`${DOCK}-narrow`);
+		expect(pane.dock()?.classes()).not.toContain(`${DOCK}-narrow`);
+		expect(part(pane, "guided-text")).toBeUndefined();
+		expect(visibleText(primary(pane))).toBe("");
 		pane.container.box = { ...pane.container.box, width: 700 };
 		w.controller.refresh();
 		w.flush();
-		expect(pane.dock()?.classes()).not.toContain(`${DOCK}-narrow`);
+		expect(label(pane)).toBe("Start");
 	});
 
 	it("redraws in place: same elements, same focus, open menu, no live region", () => {
@@ -433,13 +499,30 @@ describe("dock appearance", () => {
 		const focused = w.doc.activeElement;
 		clock(8, 33);
 		tick(w);
-		expect(text(pane)).toBe("Finish · 33 min");
+		expect(label(pane)).toBe("Finish · 33 min");
 		expect(primary(pane)).toBe(button);
 		expect(menu.length).toBeGreaterThan(0);
 		expect(menu[0]?.isConnected).toBe(true);
 		expect(w.doc.activeElement).toBe(focused);
 		expect(w.doc.body.all().some((el) => el.attributes.has("aria-live"))).toBe(false);
 		expect(pane.cm.focus).not.toHaveBeenCalled();
+	});
+
+	it("keeps the same primary button and focus across a minute tick", () => {
+		const w = setup({ today: RUNNING });
+		const pane = w.open(PATH);
+		w.flush();
+		const button = primary(pane);
+		const icon = part(pane, "guided-icon");
+		button.focus();
+		expect(w.doc.activeElement).toBe(button);
+		clock(8, 33);
+		tick(w);
+		expect(label(pane)).toBe("Finish · 33 min");
+		expect(primary(pane)).toBe(button);
+		expect(part(pane, "guided-icon")).toBe(icon);
+		expect(w.doc.activeElement).toBe(button);
+		expect(visibleText(primary(pane))).toBe("");
 	});
 });
 
@@ -496,7 +579,7 @@ describe("JF-07 the minute timer", () => {
 		expect(timers(w.doc)).toEqual([40_000]);
 		clock(8, 33);
 		tick(w);
-		expect(text(pane)).toBe("Finish · 33 min");
+		expect(label(pane)).toBe("Finish · 33 min");
 		expect(timers(w.doc)).toEqual([60_000]);
 		expect(pane.cm.dispatch).not.toHaveBeenCalled();
 		expect(w.doc.intervals.size).toBe(0);
@@ -508,11 +591,11 @@ describe("JF-07 the minute timer", () => {
 		w.flush();
 		clock(11, 2);
 		tick(w);
-		expect(text(pane)).toBe("Finish · 3 h 02 min");
+		expect(label(pane)).toBe("Finish · 3 h 02 min");
 		clock(12, 0);
 		pane.activate();
 		w.flush();
-		expect(text(pane)).toBe("Finish · 4 h 00 min");
+		expect(label(pane)).toBe("Finish · 4 h 00 min");
 	});
 
 	it("does not run without a running activity, and stops when it ends", () => {
@@ -536,7 +619,7 @@ describe("JF-07 the minute timer", () => {
 		expect(timers(w.doc)).toEqual([30_000]);
 		clock(0, 0, 0, 2);
 		tick(w);
-		expect(text(pane)).toBe("Start");
+		expect(label(pane)).toBe("Start");
 		expect(timers(w.doc)).toEqual([]);
 	});
 
@@ -585,7 +668,7 @@ describe("JF-07 the minute timer", () => {
 		expect(main.timers.size).toBe(1);
 		clock(8, 40);
 		tick(w);
-		expect(text(first)).toBe("Finish · 40 min");
+		expect(label(first)).toBe("Finish · 40 min");
 		expect(popout.timers.size).toBe(0);
 	});
 
