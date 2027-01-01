@@ -2,7 +2,6 @@
 // Copyright (C) 2025-2026 Parkis Utama
 
 import { redo, undo, undoDepth } from "@codemirror/commands";
-import { indentUnit } from "@codemirror/language";
 import { EditorSelection, type Extension } from "@codemirror/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -15,7 +14,7 @@ import {
 	type StartPrompt,
 } from "@/capabilities/features/journaling/start-time-modal";
 import { readJournalDay } from "@/cm6/journal-day";
-import { type JournalTime, resolveJournalEntry } from "@/cm6/journal-entry";
+import type { JournalTime } from "@/cm6/journal-entry";
 import { outlinerFocusEffect } from "@/cm6/outliner/effects";
 import { type JournalEditor, journalEditor } from "./fixtures/journal-editor";
 import { FakeDocument, type FakeElement } from "./fixtures/toolbar-dom";
@@ -100,7 +99,7 @@ const day = (e: JournalEditor, now: JournalTime) => {
 const running = (e: JournalEditor, now: JournalTime) => day(e, now).running?.time.start ?? null;
 
 /** Runs one action and checks that it is exactly one transaction and one undo step */
-async function step(e: JournalEditor, action: () => unknown, after: string) {
+async function step(e: JournalEditor, action: () => unknown, after: string, scroll = true) {
 	const before = e.marked();
 	const depth = undoDepth(e.cm.state);
 	const dispatch = vi.spyOn(e.cm, "dispatch");
@@ -108,7 +107,7 @@ async function step(e: JournalEditor, action: () => unknown, after: string) {
 	expect(notices).toEqual([]);
 	expect(dispatch).toHaveBeenCalledTimes(1);
 	const spec = dispatch.mock.calls[0][0];
-	expect(spec.scrollIntoView).toBe(true);
+	expect(spec.scrollIntoView ?? false).toBe(scroll);
 	dispatch.mockRestore();
 	expect(e.marked()).toBe(after);
 	expect(e.cm.focus).toHaveBeenCalled();
@@ -138,23 +137,18 @@ const actions = [
 describe("JF-A1 one full cycle", () => {
 	it("starts, finishes, reflects and starts again", async () => {
 		const head = "- 08:15–09:40 Menulis bab 2\n- 09:42 Pembukanya terlalu panjang";
-		const e = editor(`${head}|`);
+		const e = editor(`${head}\n- |`);
 		await step(e, () => start(e, at(9, 55)), `${head}\n- [ ] 09:55 |`);
 		expect(running(e, t(9, 55))).toEqual(t(9, 55));
 		type(e, "Revisi pembuka");
 
-		const done = `${head}\n- [x] 09:55–11:10 Revisi pembuka\n  - `;
-		await step(e, () => finish(e, at(11, 10)), `${done}|`);
+		const done = `${head}\n- [x] 09:55–11:10 Revisi pembuka`;
+		await step(e, () => finish(e, at(11, 10)), `${done}|`, false);
 		expect(running(e, t(11, 10))).toBeNull();
 		expect(day(e, t(11, 10)).lastTime).toEqual(t(11, 10));
-		expect(day(e, t(11, 10)).emptyReflection).not.toBeNull();
-		type(e, "Lebih lancar setelah kerangkanya dipotong");
+		type(e, "\n  - Lebih lancar");
 
-		await step(
-			e,
-			() => start(e, at(11, 15)),
-			`${done}Lebih lancar setelah kerangkanya dipotong\n- [ ] 11:15 |`,
-		);
+		await step(e, () => start(e, at(11, 15)), `${done}\n  - Lebih lancar\n- [ ] 11:15 |`);
 		expect(running(e, t(11, 15))).toEqual(t(11, 15));
 	});
 });
@@ -189,15 +183,63 @@ describe("JF-A2 logging after the fact", () => {
 	});
 });
 
+describe("starting the task on the caret's line", () => {
+	it.each([
+		["a bullet", "- Revisi| pembuka", "- [ ] 09:45 Revisi| pembuka"],
+		["a task", "- [ ] Revisi| ^id", "- [ ] 09:45 Revisi| ^id"],
+		["a noted time", "- 09:36 Revisi|", "- [ ] 09:45 Revisi|"],
+		["a planned time", "- [ ] 15:00 Rapat|", "- [ ] 09:45 Rapat|"],
+		["an empty bullet", "- |", "- [ ] 09:45 |"],
+		["a bare marker", "-|", "- [ ] 09:45 |"],
+		["a numbered item", "10. a|", "10. [ ] 09:45 a|"],
+		["a caret before the text", "- |Revisi", "- [ ] 09:45 |Revisi"],
+		["a caret before the marker", "|- Revisi", "|- [ ] 09:45 Revisi"],
+		["children", "- a|\n    - b\n- c", "- [ ] 09:45 a|\n    - b\n- c"],
+		["a line above other entries", "- a|\n- 09:00–09:30 b", "- [ ] 09:45 a|\n- 09:00–09:30 b"],
+	])("keeps %s where it is", async (_name, before, after) => {
+		const e = editor(before);
+		await step(e, () => start(e), after);
+		expect(running(e, t(9, 45))).toEqual(t(9, 45));
+	});
+
+	it("also drops an unused reflection elsewhere", async () => {
+		const e = editor("- a|\n- 08:00–09:00 b\n  - ");
+		await step(e, () => start(e), "- [ ] 09:45 a|\n- 08:00–09:00 b");
+	});
+
+	it.each([
+		["a finished entry", "- [x] 08:00–09:00 a|"],
+		["a range", "- 08:00–09:00 a|"],
+		["a loose range", "- 08:00-09:00 a|"],
+		["a loose range after two spaces", "-  08:00-09:00 a|"],
+		["another checkbox state", "- [-] a|"],
+		["another checkbox state after two spaces", "-  [x] a|"],
+		["a nested bullet", "- 08:00 a\n  - b|"],
+	])("adds a line below %s instead", async (_name, before) => {
+		const e = editor(before);
+		await step(e, () => start(e), `${before.replace("|", "")}\n- [ ] 09:45 |`);
+	});
+
+	it("still refuses while another activity runs", async () => {
+		const e = editor("- a|\n- [ ] 09:00 b");
+		await expectRefusal(e, () => start(e), /since 09:00: b/);
+	});
+});
+
 describe("where a new entry goes", () => {
 	const cases = [
 		["an empty note", "|", "", ""],
 		["a frontmatter-only note", "---\na: 1\n---|", "---\na: 1\n---\n", ""],
 		["frontmatter and a final newline", "---\na: 1\n---\n|", "---\na: 1\n---\n", ""],
 		["a note ending in a paragraph", "Some text|", "Some text\n", ""],
-		["an entry followed by a heading", "- 08:00 a|\n## Next", "- 08:00 a\n", "\n\n## Next"],
-		["a subtree", "- 08:00 a|\n  - b\n\nText", "- 08:00 a\n  - b\n", "\n\nText"],
-		["a future plan", "- 08:00 a|\n- [ ] 15:00 plan", "- 08:00 a\n", "\n- [ ] 15:00 plan"],
+		["an entry followed by a heading", "- 08:00 a\n## Next|", "- 08:00 a\n", "\n\n## Next"],
+		["a subtree", "- 08:00 a\n  - b|\n\nText", "- 08:00 a\n  - b\n", "\n\nText"],
+		[
+			"a future plan",
+			"- 08:00 a\n  - b|\n- [ ] 15:00 plan",
+			"- 08:00 a\n  - b\n",
+			"\n- [ ] 15:00 plan",
+		],
 	] as const;
 
 	it.each(cases)("starts in %s", async (_name, before, head, tail) => {
@@ -253,55 +295,29 @@ describe("unused reflection", () => {
 });
 
 describe("finish activity", () => {
-	const tab = indentUnit.of("\t");
-	it.each<[string, string, string, Extension?]>([
-		["a bare entry", "- [ ] 09:00|", "- [x] 09:00–09:45\n  - |"],
-		["the editor's tab", "- [ ] 09:00 a|", "- [x] 09:00–09:45 a\n\t- |", tab],
-		[
-			"the last direct child's indent",
-			"- [ ] 09:00 a| ^id\n\t- b ^c\n\t\t- d",
-			"- [x] 09:00–09:45 a ^id\n\t- b ^c\n\t\t- d\n\t- |",
-		],
-		[
-			"existing children over the editor's unit",
-			"- [ ] 09:00 a|\n    - b",
-			"- [x] 09:00–09:45 a\n    - b\n    - |",
-			tab,
-		],
-		["a numbered entry", "10. [ ] 09:00 a|", "10. [x] 09:00–09:45 a\n    - |"],
-		["a short numbered entry with a tab", "1. [ ] 09:00 a|", "1. [x] 09:00–09:45 a\n\t- |", tab],
-		["a long number with a tab", "100. [ ] 09:00 a|", "100. [x] 09:00–09:45 a\n     - |", tab],
-		[
-			"an empty nested bullet it already has",
-			"- [ ] 09:00 a|\n  - b\n    - ",
-			"- [x] 09:00–09:45 a\n  - b\n    - |",
-		],
-		["an empty bullet with no space", "- [ ] 09:00 a|\n  -", "- [x] 09:00–09:45 a\n  - |"],
-		["a continuation line", "- [ ] 09:00 a|\n  more", "- [x] 09:00–09:45 a\n  more\n  - |"],
-		["a paragraph below", "- [ ] 09:00 a|\n\nText", "- [x] 09:00–09:45 a\n  - |\n\nText"],
-		["a heading right below", "- [ ] 09:00 a|\n# H", "- [x] 09:00–09:45 a\n  - |\n\n# H"],
+	it.each([
+		["a bare entry", "- [ ] 09:00|", "- [x] 09:00–09:45|"],
+		["text and a block ID", "- [ ] 09:00 a| ^id", "- [x] 09:00–09:45 a| ^id"],
+		["a caret before the text", "- [ ] 09:00 |a", "- [x] 09:00–09:45 |a"],
+		["a numbered entry", "10. [ ] 09:00 a|", "10. [x] 09:00–09:45 a|"],
+		["a caret in a child", "- [ ] 09:00 a\n\t- b|", "- [x] 09:00–09:45 a\n\t- b|"],
+		["a caret elsewhere", "- [ ] 09:00 a\n\nText|", "- [x] 09:00–09:45 a\n\nText|"],
 		[
 			"the running entry, not a later note",
-			"- [ ] 09:00 a|\n- 09:10 note",
-			"- [x] 09:00–09:45 a\n  - |\n- 09:10 note",
+			"- [ ] 09:00 a\n- 09:10 note|",
+			"- [x] 09:00–09:45 a\n- 09:10 note|",
 		],
 		[
 			"the last of several open tasks",
-			"- [ ] 08:00 a|\n- [ ] 09:00 b\n- [ ] 15:00 c",
-			"- [ ] 08:00 a\n- [x] 09:00–09:45 b\n  - |\n- [ ] 15:00 c",
+			"- [ ] 08:00 a\n- [ ] 09:00 b|\n- [ ] 15:00 c",
+			"- [ ] 08:00 a\n- [x] 09:00–09:45 b|\n- [ ] 15:00 c",
 		],
-	])("handles %s", async (_name, before, after, extensions) => {
-		const e = editor(before, extensions);
-		await step(e, () => finish(e), after);
-		const read = day(e, t(9, 45));
-		const done = read.entries.find((entry) => entry.time.end !== null);
+	])("fills in %s and leaves the caret in place", async (_name, before, after) => {
+		const e = editor(before);
+		await step(e, () => finish(e), after, false);
+		const done = day(e, t(9, 45)).entries.find((entry) => entry.time.end !== null);
 		expect(done?.checkbox?.state).toBe("x");
 		expect(done?.time.end).toEqual(t(9, 45));
-		expect(read.running?.time.start).not.toEqual(done?.time.start);
-		type(e, "r");
-		const head = e.cm.state.selection.main.head;
-		const resolved = resolveJournalEntry(e.cm.state.doc, head, head, e.cm.state.tabSize);
-		expect(resolved.ok && resolved.entry.from).toBe(done?.from);
 	});
 
 	it("refuses without a running activity", async () => {
@@ -390,7 +406,7 @@ describe("midnight", () => {
 	});
 
 	it("starts a new activity after it", async () => {
-		const e = editor(late);
+		const e = editor("- [ ] 23:50 late\n|");
 		await step(e, () => start(e, at(0, 10)), "- [ ] 23:50 late\n- [ ] 00:10 |");
 		expect(running(e, t(0, 10))).toEqual(t(0, 10));
 	});

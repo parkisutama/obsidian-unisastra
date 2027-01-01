@@ -142,7 +142,7 @@ describe("JF-01 commands", () => {
 		vi.setSystemTime(new Date(2027, 0, 1, 8, 45));
 		press(w, "finish-journal-activity");
 		await settle();
-		expect(pane.text()).toBe("- [x] 08:15–08:45 \n  - ");
+		expect(pane.text()).toBe("- [x] 08:15–08:45 ");
 		vi.setSystemTime(new Date(2027, 0, 1, 9, 0));
 		press(w, "log-finished-activity");
 		await settle();

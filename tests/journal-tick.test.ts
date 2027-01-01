@@ -321,7 +321,7 @@ describe("passes through unchanged", () => {
 	it("when finishActivity writes its own end time", () => {
 		const e = editor(DRAFT);
 		finishActivity(e.tm, e.view, () => clock);
-		expect(e.text()).toBe(`${DONE}\n  - `);
+		expect(e.text()).toBe(DONE);
 	});
 });
 

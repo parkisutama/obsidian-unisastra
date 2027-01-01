@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Parkis Utama
 
-import { indentUnit } from "@codemirror/language";
-import type { EditorState } from "@codemirror/state";
+import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { Notice } from "obsidian";
 import type { ToolbarTarget } from "@/capabilities/features/toolbar/executor";
-import { EMPTY_BULLET_RE, type JournalDay, readJournalDay } from "@/cm6/journal-day";
-import {
-	columnAfter,
-	type Item,
-	type JournalEntry,
-	type JournalTime,
-	scanJournalLines,
-} from "@/cm6/journal-entry";
+import { isTopLevelItem, type JournalDay, readJournalDay } from "@/cm6/journal-day";
+import type { JournalEntry, JournalTime } from "@/cm6/journal-entry";
 import type UnisastraCore from "@/lib";
 import {
 	dispatchJournalEdit,
@@ -28,6 +21,9 @@ import { needsBreak } from "./new-entry";
 import { openStartTimeModal, type StartPrompt } from "./start-time-modal";
 
 const SNIPPET_LENGTH = 30;
+/** A bullet or open task that may have a single time; the rest must not be a time the parser rejects */
+const STARTABLE_RE =
+	/^([ \t]*(?:[-+*]|\d{1,9}[.)]))(?:([ \t]+)(?:\[ \](?:[ \t]+|$))?(?:(?:[01]\d|2[0-3]):[0-5]\d(?: |$))?(?![ \t]*(?:\d{1,2}:\d{2}|\[[^\]]\][ \t]))|$)/u;
 
 const clockTime = (date: Date): JournalTime => ({
 	hour: date.getHours(),
@@ -104,10 +100,33 @@ function runningMessage(state: EditorState, { time, contentFrom, lineTo }: Journ
 	return `${since}${snippet ? `: ${snippet}` : ""}. Finish it first.`;
 }
 
+/** Turns the task on the caret's line into the running one. Null when that line is not one. */
+function startLine(target: ToolbarTarget, day: JournalDay, time: string): TransactionSpec | null {
+	const { doc, selection, tabSize } = target.state;
+	const line = doc.lineAt(selection.main.head);
+	const match = STARTABLE_RE.exec(line.text);
+	if (!(match && isTopLevelItem(doc, line.number, tabSize))) {
+		return null;
+	}
+	const [prefix, marker, space = " "] = match;
+	const unused = day.emptyReflection;
+	const changes = target.state.changes([
+		{
+			from: line.from + marker.length,
+			to: line.from + prefix.length,
+			insert: `${space}[ ] ${time} `,
+		},
+		...(unused && !focusIssue(target, unused.from, unused.to) ? [unused] : []),
+	]);
+	return { changes, selection: selection.map(changes, 1), scrollIntoView: true };
+}
+
+/** Starts the task on the caret's line, or a new one below the last entry */
 export function startActivity(
 	tm: UnisastraCore,
 	view: EditorView,
 	now: () => Date = () => new Date(),
+	inPlace = true,
 ): void {
 	const date = now();
 	const target = journalTarget(tm, view);
@@ -120,41 +139,15 @@ export function startActivity(
 		report(view, runningMessage(target.state, day.running));
 		return;
 	}
-	const line = `- [ ] ${formatTime(clockTime(date))} `;
+	const time = formatTime(clockTime(date));
+	const spec = inPlace ? startLine(target, day, time) : null;
+	if (spec) {
+		dispatchJournalEdit(target, spec);
+		report(view, null);
+		return;
+	}
+	const line = `- [ ] ${time} `;
 	report(view, addEntry(target, day, line, line.length));
-}
-
-/**
- * The empty nested bullet for a reflection, as text to add at the end of the entry.
- * An entry that already ends in one needs at most the space after its marker.
- */
-function reflectionBullet(state: EditorState, entry: JournalEntry): string {
-	const { doc, tabSize } = state;
-	const { lines } = scanJournalLines(doc, tabSize);
-	const first = doc.lineAt(entry.from).number;
-	const last = doc.lineAt(entry.to);
-	const root = lines[first].item as Item;
-	const tail = lines[last.number].item;
-	if (
-		tail?.first === last.number &&
-		tail.parent &&
-		tail.root === root &&
-		EMPTY_BULLET_RE.test(last.text)
-	) {
-		return /[ \t]$/.test(last.text) ? "" : " ";
-	}
-	for (let number = last.number; number > first; number--) {
-		const item = lines[number].item;
-		if (item?.first === number && item.parent === root) {
-			return `\n${item.indent}- `;
-		}
-	}
-	let indent = root.indent + state.facet(indentUnit);
-	// Too shallow for a marker like `10. `, or a mix that renderers measure differently.
-	if (indent.includes(" \t") || columnAfter(indent, 0, tabSize) < root.contentColumn) {
-		indent = " ".repeat(root.contentColumn);
-	}
-	return `\n${indent}- `;
 }
 
 function finishEntry(target: ToolbarTarget, day: JournalDay, end: JournalTime): string | null {
@@ -170,18 +163,11 @@ function finishEntry(target: ToolbarTarget, day: JournalDay, end: JournalTime): 
 	if (issue) {
 		return issue;
 	}
-	const bullet = reflectionBullet(target.state, entry);
-	const range = `–${formatTime(end)}`;
-	const tail = needsBreak(target.state.doc, entry.to) ? "\n" : "";
-	dispatchJournalEdit(target, {
-		changes: [
-			{ from: entry.checkbox.from + 1, to: entry.checkbox.from + 2, insert: "x" },
-			{ from: entry.time.to, insert: range },
-			{ from: entry.to, insert: `${bullet}${tail}` },
-		],
-		selection: { anchor: entry.to + range.length + bullet.length },
-		scrollIntoView: true,
-	});
+	const changes = target.state.changes([
+		{ from: entry.checkbox.from + 1, to: entry.checkbox.from + 2, insert: "x" },
+		{ from: entry.time.to, insert: `–${formatTime(end)}` },
+	]);
+	dispatchJournalEdit(target, { changes, selection: target.state.selection.map(changes, 1) });
 	return null;
 }
 

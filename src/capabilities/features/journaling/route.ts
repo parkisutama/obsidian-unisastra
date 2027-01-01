@@ -5,6 +5,7 @@ import type { EditorView } from "@codemirror/view";
 import { Notice } from "obsidian";
 import type UnisastraCore from "@/lib";
 import { localDateOf, previewDailyPath } from "./activation";
+import { startActivity } from "./flow";
 import { openTodayJournal } from "./open-today";
 
 export type JournalAction = (tm: UnisastraCore, view: EditorView) => void | Promise<void>;
@@ -61,9 +62,16 @@ export async function runOnToday(
 	}
 	state.busy = true;
 	try {
-		const view = editor && showsToday(tm, editor) ? editor : await openToday(tm, state.unload);
+		if (editor && showsToday(tm, editor)) {
+			await action(tm, editor);
+			return;
+		}
+		const view = await openToday(tm, state.unload);
 		if (view) {
-			await action(tm, view);
+			// The caret of a note just opened is wherever it was left, not a choice of task.
+			await (action === startActivity
+				? startActivity(tm, view, undefined, false)
+				: action(tm, view));
 		}
 	} catch (error) {
 		console.error("Unisastra: journal action failed.", error);

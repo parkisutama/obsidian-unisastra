@@ -23,7 +23,7 @@ export type JournalDayResult =
 	| { ok: false; reason: JournalRejection };
 
 const BLANK_RE = /^[ \t]*$/;
-export const EMPTY_BULLET_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]*$/;
+const EMPTY_BULLET_RE = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]*$/;
 const FRONT_OPEN_RE = /^---[ \t]*$/;
 
 function minutes(time: JournalTime): number {
@@ -37,6 +37,24 @@ function sameTime(a: JournalTime, b: JournalTime): boolean {
 /** An empty checkbox with a start and no end: running, or planned when it starts later */
 function isOpenTask(entry: JournalEntry): boolean {
 	return entry.checkbox?.state === " " && entry.time.end === null;
+}
+
+/** Whether the line is a top-level list item the scanner is sure about */
+export function isTopLevelItem(doc: Text, number: number, tabSize: number): boolean {
+	const { lines } = scanJournalLines(doc, tabSize);
+	const { item, code, front, ambiguous } = lines[number];
+	// Unclosed frontmatter reads as ordinary lines.
+	if (FRONT_OPEN_RE.test(doc.line(1).text) && !lines[1].front) {
+		return false;
+	}
+	return (
+		item?.first === number &&
+		item.parent === null &&
+		!item.ambiguous &&
+		!ambiguous &&
+		!front &&
+		code === null
+	);
 }
 
 export function readJournalDay(doc: Text, now: JournalTime, tabSize: number): JournalDayResult {

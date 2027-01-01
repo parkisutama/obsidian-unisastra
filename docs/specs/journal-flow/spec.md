@@ -16,7 +16,7 @@ Berhasil berarti satu siklus selesai dengan dua klik dan mengetik, tanpa menghit
 ## Alur bawaan
 
 ```text
-[Mulai]  →  kerja  →  [Selesai · 32 mnt]  →  refleksi  →  [Mulai]
+tulis tugas  →  [Mulai]  →  kerja  →  [Selesai · 32 mnt]  →  Enter, tugas berikutnya
 ```
 
 ```markdown
@@ -31,14 +31,18 @@ Berhasil berarti satu siklus selesai dengan dua klik dan mengetik, tanpa menghit
 - **JF-01 Satu tombol.** Dock Journaling menampilkan Mulai, atau Selesai beserta durasi bila ada
   kegiatan berjalan. Baru selesai ada di sebelahnya. Ketiganya juga tersedia sebagai command
   terpisah agar dapat diberi hotkey dan dipakai tanpa alur terpandu.
-- **JF-02 Mulai** menulis `- [ ] HH:mm` dan satu spasi setelah entri berwaktu terakhir pada catatan hari ini
-  dan menaruh kursor di belakangnya. Bila ada kegiatan berjalan, aksi ini menolak dan menunjuk
+- **JF-02 Mulai** mengubah bullet atau tugas tingkat atas di baris kursor menjadi `- [ ] HH:mm teks`
+  di tempat. Teks, sub-poin, dan letak kursor tetap. Satu jam yang sudah ada diganti jam sekarang,
+  karena yang diukur adalah saat kegiatan dimulai. Di baris lain, seperti sub-poin, paragraf, atau
+  entri yang sudah selesai, Mulai menulis baris baru setelah entri berwaktu terakhir. Baris baru juga
+  dipakai bila catatan hari ini baru dibuka oleh aksi ini. Bila ada kegiatan berjalan, aksi ini menolak dan menunjuk
   kegiatan tersebut.
 - **JF-03 Kegiatan berjalan** adalah entri tingkat atas terakhir di catatan hari ini yang berupa
   checkbox kosong dengan satu jam mulai yang tidak melewati jam sekarang. Bullet biasa dengan satu
   jam adalah catatan sesaat. Keadaan selalu dibaca dari teks, sehingga tetap benar setelah restart.
-- **JF-04 Selesai** mengisi jam selesai, mencentang checkbox, lalu menaruh kursor pada sub-poin baru
-  untuk refleksi. Sub-poin yang dibiarkan kosong dihapus oleh aksi berikutnya. Mencentang langsung
+- **JF-04 Selesai** mengisi jam selesai, mencentang checkbox, tanpa memindahkan
+  kursor atau menambah baris. Refleksi ditulis sendiri dengan Enter lalu Tab. Sub-poin kosong di
+  akhir entri terakhir dihapus oleh Mulai atau Baru selesai. Mencentang langsung
   dengan mouse atau command Obsidian juga mengisi jam selesai. Perubahan dari sync, undo, dan
   tempel tidak.
 - **JF-05 Baru selesai** menulis `- mulai–sekarang` dan satu spasi. Jam mulai diambil dari akhir entri terakhir,
@@ -78,6 +82,8 @@ Setiap aksi adalah satu langkah undo dan memakai guard yang sama dengan New Entr
 | Satu tombol terpandu, dengan command terpisah | Dipilih. Tidak perlu memutuskan langkah, dan pengguna lanjutan tetap bebas. |
 | Tiga tombol setara | Lebih bebas, tetapi pengguna harus memilih tanpa alur yang jelas. |
 | Menu `+` ala Notion | Ditolak untuk jurnal. Lebih lambat, dan isinya sudah ada di dock serta menu `/`. |
+| Selesai membuat sub-poin refleksi | Dicabut setelah dicoba. Indent baru mengganggu orang yang masih menulis di baris itu. |
+| Sub-baris `focus-session:` seperti Focus Notes | Belum dipakai. Cocok untuk beberapa sesi per tugas, tetapi satu rentang di awal baris lebih mudah dibaca. |
 | Durasi ditulis ke teks setiap menit | Ditolak. Mengotori undo dan sinkronisasi. |
 
 ## Batas

@@ -4,7 +4,7 @@
 import { isolateHistory } from "@codemirror/commands";
 import { EditorState, type Extension, findClusterBreak, Transaction } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { scanJournalLines } from "./journal-entry";
+import { isTopLevelItem } from "./journal-day";
 
 /** The note's path when the editor in this state may get an automatic time on `date` */
 export type AutoTimeAllowed = (state: EditorState, date: Date) => string | null;
@@ -58,24 +58,6 @@ function firstTyped(tr: Transaction): number | null {
 	const paired = PAIRS.has(text) && tr.newSelection.main.head === at + 1;
 	const single = paired || findClusterBreak(text, 0) === text.length;
 	return single && TRIGGER_RE.test(text) ? at : null;
-}
-
-/** Whether the line is a top-level list item the scanner is sure about */
-function topLevel({ doc, tabSize }: EditorState, number: number): boolean {
-	const { lines } = scanJournalLines(doc, tabSize);
-	const { item, code, front, ambiguous } = lines[number];
-	// Unclosed frontmatter reads as ordinary lines.
-	if (/^---[ \t]*$/.test(doc.line(1).text) && !lines[1].front) {
-		return false;
-	}
-	return (
-		item?.first === number &&
-		item.parent === null &&
-		!item.ambiguous &&
-		!ambiguous &&
-		!front &&
-		code === null
-	);
 }
 
 /**
@@ -201,7 +183,7 @@ export class JournalAutoTime {
 			if (
 				!(EMPTY_RE.test(line.text.slice(0, column)) && TRIGGER_RE.test(line.text.slice(column))) ||
 				this.allowed(state, date) !== pending.path ||
-				!topLevel(state, line.number)
+				!isTopLevelItem(state.doc, line.number, state.tabSize)
 			) {
 				return;
 			}

@@ -259,7 +259,7 @@ describe("clicking", () => {
 		primary(pane).click();
 		await settle();
 		w.flush();
-		expect(pane.text()).toBe("- [x] 08:32–09:00 \n  - ");
+		expect(pane.text()).toBe("- [x] 08:32–09:00 ");
 		clock(9, 30);
 		secondary(pane).click();
 		await settle();
@@ -288,7 +288,7 @@ describe("clicking", () => {
 		w.flush();
 		primary(pane).fire("click", { detail: 2 });
 		await settle();
-		expect(pane.text()).toBe("- [x] 08:00–08:32 Reading\n  - ");
+		expect(pane.text()).toBe("- [x] 08:00–08:32 Reading");
 		expect(notices).toEqual([]);
 	});
 
