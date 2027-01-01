@@ -31,6 +31,8 @@ const MODE_DESCRIPTIONS: Record<Exclude<WritingMode, "none">, string> = {
 	editing: "Revise and polish. Current Line + Whitespace + Line Width for precision editing.",
 	normal:
 		"Navigate structure with outliner enabled by default; other managed writing effects are off by default.",
+	journaling:
+		"Log timestamped entries in a daily note. Outliner and Typewriter are on by default; other managed writing effects are off.",
 };
 
 export default class WritingModePresetConfig extends Feature {
@@ -42,7 +44,7 @@ export default class WritingModePresetConfig extends Feature {
 	}
 
 	registerSetting(settingGroup: SettingGroup): void {
-		for (const mode of ["idea", "writing", "editing", "normal"] as const) {
+		for (const mode of ["idea", "writing", "editing", "normal", "journaling"] as const) {
 			this.registerMode(settingGroup, mode);
 		}
 	}
@@ -61,6 +63,7 @@ export default class WritingModePresetConfig extends Feature {
 		);
 
 		for (const featureKey of Object.keys(FEATURE_LABELS) as Array<keyof WritingModePreset>) {
+			if (featureKey === "writingFocus") continue;
 			settingGroup.addSetting((setting) =>
 				setting
 					.setName(FEATURE_LABELS[featureKey])

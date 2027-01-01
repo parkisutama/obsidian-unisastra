@@ -33,3 +33,4 @@ test-vault
 
 # vitest coverage reports
 coverage
+.termul/

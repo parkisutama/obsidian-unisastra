@@ -79,6 +79,8 @@ export class LongPressReorder<T> {
 		if (this.phase !== "idle") {
 			return;
 		}
+		// A drag released away from its button has no trailing click; do not swallow the next one.
+		this.justDragged = false;
 		this.phase = "pending";
 		this.activeItemId = itemId;
 		this.timerHandle = this.callbacks.setTimeout(() => {
@@ -131,6 +133,7 @@ export class LongPressReorder<T> {
 	cancel(): void {
 		if (this.phase === "dragging" && this.activeItemId !== null) {
 			this.callbacks.onDragEnd(this.activeItemId, null);
+			this.justDragged = true;
 		} else if (this.phase === "pending" && this.timerHandle !== null) {
 			this.callbacks.clearTimeout(this.timerHandle);
 		}

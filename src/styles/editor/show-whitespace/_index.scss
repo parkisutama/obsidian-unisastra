@@ -45,8 +45,8 @@
 }
 
 // Mid-line spaces — only visible when both master and spaces toggles active
-.unisastra-show-whitespace.unisastra-show-spaces {
-	.cm-editor .cm-highlightSpace {
+body.unisastra-show-spaces {
+	:is(body.unisastra-show-whitespace .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-show-whitespace) .cm-highlightSpace {
 		&::before {
 			content: var(--unisastra-ws-space-char);
 			color: var(--unisastra-ws-color);
@@ -58,8 +58,8 @@
 }
 
 // Tab characters — only visible when both master and tabs toggles active
-.unisastra-show-whitespace.unisastra-show-tabs {
-	.cm-editor .cm-highlightTab {
+body.unisastra-show-tabs {
+	:is(body.unisastra-show-whitespace .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-show-whitespace) .cm-highlightTab {
 		&::before {
 			content: var(--unisastra-ws-tab-char);
 			color: var(--unisastra-ws-color);
@@ -70,8 +70,8 @@
 }
 
 // Trailing spaces — orange warning signal for SSG rendering impact
-.unisastra-show-whitespace.unisastra-show-trailing {
-	.cm-editor .cm-trailingSpace {
+body.unisastra-show-trailing {
+	:is(body.unisastra-show-whitespace .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-show-whitespace) .cm-trailingSpace {
 		background-color: color-mix(in srgb, var(--unisastra-ws-trailing-color) 20%, transparent);
 		outline: 1px solid color-mix(in srgb, var(--unisastra-ws-trailing-color) 40%, transparent);
 		border-radius: 2px;
@@ -85,8 +85,8 @@
 }
 
 // Strict line breaks (  \n) — blue informational signal for intentional content
-.unisastra-show-whitespace.unisastra-show-strict-line-break {
-	.cm-editor .cm-strictLineBreak {
+body.unisastra-show-strict-line-break {
+	:is(body.unisastra-show-whitespace .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-show-whitespace) .cm-strictLineBreak {
 		background-color: color-mix(in srgb, var(--unisastra-ws-strict-break-color) 15%, transparent);
 		outline: 1px dashed color-mix(in srgb, var(--unisastra-ws-strict-break-color) 50%, transparent);
 		border-radius: 2px;

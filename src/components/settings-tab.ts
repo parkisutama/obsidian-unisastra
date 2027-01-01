@@ -5,7 +5,9 @@
 
 import { type App, Component, PluginSettingTab, Setting, SettingGroup, setIcon } from "obsidian";
 import type WritingModePresetConfig from "@/capabilities/features/writing-modes/preset-config";
+import type { WritingMode } from "@/capabilities/settings";
 import { renderCalloutManager } from "@/components/callout-manager";
+import { renderJournalingSettings } from "@/components/journaling-settings";
 import { renderToolbarButtonOrder } from "@/components/toolbar-button-order";
 import { renderTypewriterSettings } from "@/components/typewriter-settings";
 import type UnisastraCore from "@/lib";
@@ -108,7 +110,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		const general = this.registerGroup(generalPanel, "general", "compatibility");
 		const rows = new Map<string, HTMLButtonElement>();
 		const toolbarDescription =
-			"Formatting actions, floating toolbar, dock, timers, and button order. Desktop only.";
+			"Selection toolbar, dock, actions for each writing mode, and timers. Desktop only.";
 		rows.set("toolbar", this.row(general.listEl, "toolbar", "Toolbar", toolbarDescription));
 		rows.set(
 			"callouts",
@@ -126,7 +128,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		});
 		const presetGroup = new SettingGroup(presets);
 		active?.registerSetting(presetGroup);
-		for (const mode of ["normal", "idea", "writing", "editing"] as const) {
+		for (const mode of ["normal", "idea", "writing", "editing", "journaling"] as const) {
 			const id = `preset:${mode}`;
 			rows.set(id, this.row(presetGroup.listEl, id, mode.charAt(0).toUpperCase() + mode.slice(1)));
 		}
@@ -163,7 +165,6 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		});
 		back.setAttribute("type", "button");
 		back.setAttribute("aria-label", "Back to settings");
-		back.setAttribute("title", "Back to settings");
 		setIcon(back, "chevron-left");
 		back.addEventListener("click", () => this.navigate("overview"));
 		const heading = new Setting(header)
@@ -174,7 +175,7 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		if (id === "toolbar") {
 			container.createDiv({
 				cls: "unisastra-settings-detail-description",
-				text: "Configure formatting actions, the floating toolbar and dock, elapsed timers, and button order. Desktop only.",
+				text: "Configure the selection toolbar, the dock and its actions for each writing mode, and elapsed timers. Desktop only. On mobile, add the commands to the Obsidian toolbar instead.",
 			});
 		}
 		const body = container.createDiv({ cls: "unisastra-settings-detail" });
@@ -190,15 +191,15 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 				renderCalloutManager(body, this.tm, draw, this.previewComponent);
 			} else if (id === "toolbar") {
 				this.registerGroup(body, "toolbar");
-				renderToolbarButtonOrder(body, this.tm, draw);
-			} else if (mode && ["normal", "idea", "writing", "editing"].includes(mode)) {
+				renderToolbarButtonOrder(body, this.tm);
+			} else if (mode && ["normal", "idea", "writing", "editing", "journaling"].includes(mode)) {
 				const feature = this.tm.features.writingModes[
 					"writingMode.presets"
 				] as WritingModePresetConfig;
-				feature.registerMode(
-					new SettingGroup(body),
-					mode as "normal" | "idea" | "writing" | "editing",
-				);
+				feature.registerMode(new SettingGroup(body), mode as Exclude<WritingMode, "none">);
+				if (mode === "journaling") {
+					renderJournalingSettings(body, this.tm);
+				}
 			} else if (id === "typewriter") {
 				renderTypewriterSettings(body, this.tm);
 			} else if (capability) {

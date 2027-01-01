@@ -62,7 +62,10 @@ class Host {
 	}
 }
 
-const draw = vi.hoisted(() => ({ callouts: vi.fn(), toolbar: vi.fn() }));
+const draw = vi.hoisted(() => ({ callouts: vi.fn(), toolbar: vi.fn(), journaling: vi.fn() }));
+vi.mock("@/components/journaling-settings", () => ({
+	renderJournalingSettings: draw.journaling,
+}));
 vi.mock("@/components/callout-manager", () => ({
 	renderCalloutManager: draw.callouts,
 }));
@@ -176,7 +179,7 @@ describe("settings navigation", () => {
 				?.all()
 				.filter((node) => node.tag === "button")
 				.map((node) => node.attributes.get("aria-label")),
-		).toEqual(["Normal", "Idea", "Writing", "Editing"]);
+		).toEqual(["Normal", "Idea", "Writing", "Editing", "Journaling"]);
 		expect(
 			root
 				.all()
@@ -242,4 +245,22 @@ describe("settings navigation", () => {
 		expect(draw.callouts).toHaveBeenCalledTimes(count);
 		expect(tm.plugin.removeChild).toHaveBeenCalledTimes(2);
 	});
+});
+
+it("JM-01 opens the Journaling preset recipe", () => {
+	const { tab, root, presets } = setup();
+	tab.display();
+	click(root, "Journaling");
+	expect(presets.registerMode).toHaveBeenCalledWith(expect.anything(), "journaling");
+});
+
+it("JM-04 places daily note detection on the Journaling preset page only", () => {
+	const { tab, root, tm } = setup();
+	draw.journaling.mockClear();
+	tab.display();
+	click(root, "Writing");
+	expect(draw.journaling).not.toHaveBeenCalled();
+	click(root, "Back to settings");
+	click(root, "Journaling");
+	expect(draw.journaling).toHaveBeenCalledExactlyOnceWith(expect.anything(), tm);
 });

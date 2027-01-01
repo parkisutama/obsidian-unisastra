@@ -12,29 +12,28 @@ export class ToggleTypewriterAndDimming extends ToggleCommand {
 	readonly commandKey = "typewriter-scrolling-and-paragraph-dimming";
 	readonly commandTitle = "typewriter scrolling and paragraph dimming";
 
+	private get parts() {
+		return [
+			this.tm.features.typewriter["typewriter.isTypewriterScrollEnabled"],
+			this.tm.features.dimming["dimming.isDimUnfocusedEnabled"],
+		] as FeatureToggle[];
+	}
+
+	private setAll(value: boolean): void {
+		for (const feature of this.parts) {
+			this.set(feature, value);
+		}
+	}
+
 	protected override onCommand(): void {
-		const typewriterScrollFeature = this.tm.features.typewriter[
-			"typewriter.isTypewriterScrollEnabled"
-		] as FeatureToggle;
-		const dimUnfocusedFeature = this.tm.features.dimming[
-			"dimming.isDimUnfocusedEnabled"
-		] as FeatureToggle;
-		const isOn = typewriterScrollFeature.getSettingValue() && dimUnfocusedFeature.getSettingValue();
-		typewriterScrollFeature.toggle(!isOn);
-		dimUnfocusedFeature.toggle(!isOn);
+		this.setAll(!this.parts.every((feature) => this.isOn(feature)));
 	}
 
 	protected override onEnable(): void {
-		(this.tm.features.typewriter["typewriter.isTypewriterScrollEnabled"] as FeatureToggle).toggle(
-			true,
-		);
-		(this.tm.features.dimming["dimming.isDimUnfocusedEnabled"] as FeatureToggle).toggle(true);
+		this.setAll(true);
 	}
 
 	protected override onDisable(): void {
-		(this.tm.features.typewriter["typewriter.isTypewriterScrollEnabled"] as FeatureToggle).toggle(
-			false,
-		);
-		(this.tm.features.dimming["dimming.isDimUnfocusedEnabled"] as FeatureToggle).toggle(false);
+		this.setAll(false);
 	}
 }

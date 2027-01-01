@@ -3,19 +3,21 @@
 
 import { setIcon } from "obsidian";
 import type { ToolbarAction } from "@/capabilities/features/toolbar/actions";
-import { detectHeadingLevel } from "@/capabilities/features/toolbar/actions";
+import type { ToolbarTarget } from "@/capabilities/features/toolbar/executor";
+import type { ToolbarActionId, ToolbarItemId } from "@/capabilities/features/toolbar/settings";
 import type {
+	GuidedStep,
+	GuidedView,
+	OptionalActionId,
 	SurfaceFactory,
-	ToolbarCalloutOption,
-	ToolbarSurface,
-} from "@/capabilities/features/toolbar/controller";
-import type { ToolbarItemId } from "@/capabilities/features/toolbar/settings";
+	SurfaceModel,
+} from "@/capabilities/features/toolbar/surface";
 import { LongPressReorder } from "./reorder";
 
 const TOOLBAR_BUTTONS: ReadonlyArray<{
 	action: ToolbarAction;
 	icon: string;
-	id: ToolbarItemId;
+	id: Exclude<ToolbarItemId, "callout" | "heading">;
 	title: string;
 }> = [
 	{ id: "bold", action: { kind: "bold" }, icon: "bold", title: "Bold" },
@@ -54,160 +56,259 @@ const HEADING_OPTIONS: ReadonlyArray<{
 ];
 
 const MARGIN_PX = 8;
+const BASE = "unisastra-floaty-toolbar";
+const DOCK_CLASS = `${BASE}-dock`;
 
-const DOCK_CLASS = "unisastra-floaty-toolbar-dock";
+type Rect = Pick<DOMRect, "bottom" | "left" | "right" | "top">;
 
-export function dockBottomOffsetPx(statusBarHeight: number): number {
-	return statusBarHeight > 0 ? statusBarHeight + MARGIN_PX : MARGIN_PX;
+function overlaps(a: Rect, b: Rect): boolean {
+	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
-function createDivider(doc: Document): HTMLElement {
-	const divider = doc.createElement("div");
-	divider.className = "unisastra-floaty-toolbar-divider";
-	return divider;
+/** How far the status bar reaches into the editor pane; it floats over the window's corner. */
+export function statusBarOverlapPx(pane: Rect, statusBar: Rect | null): number {
+	return statusBar && overlaps(pane, statusBar) ? pane.bottom - statusBar.top : 0;
 }
 
-interface DropdownItem {
+/** Above the selection when that fits and clears the dock, otherwise below it. */
+export function selectionPlacement(
+	anchor: { bottom: number; left: number; top: number },
+	size: { height: number; width: number },
+	viewport: { height: number; width: number },
+	dock: Rect | null,
+): { left: number; top: number } {
+	const maxLeft = viewport.width - size.width - MARGIN_PX;
+	const left = Math.max(MARGIN_PX, Math.min(anchor.left - size.width / 2, maxLeft));
+	const above = anchor.top - size.height - MARGIN_PX;
+	const below = anchor.bottom + MARGIN_PX;
+	const fits = (top: number) => {
+		const box = { left, right: left + size.width, top, bottom: top + size.height };
+		return (
+			top >= MARGIN_PX &&
+			box.bottom <= viewport.height - MARGIN_PX &&
+			!(dock && overlaps(box, dock))
+		);
+	};
+	const top = [above, below].find(fits) ?? Math.max(above, MARGIN_PX);
+	return { left, top };
+}
+
+interface MenuItem {
+	checked?: boolean;
 	label: string;
 	onSelect: () => void;
 }
 
-function attachDropdown(
-	doc: Document,
-	trigger: HTMLElement,
-	getItems: () => DropdownItem[],
-	getMode: () => "dock" | "floating",
-	isDisabled: () => boolean,
-	shouldSuppressClick: () => boolean = () => false,
-): { close: () => void } {
-	let panel: HTMLElement | null = null;
+export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
+	const { doc, kind, mount } = host;
+	const win = doc.defaultView ?? window;
+	const docked = kind === "dock";
 
-	function close(): void {
-		panel?.remove();
-		panel = null;
-		trigger.classList.remove("is-open");
-		trigger.setAttribute("aria-expanded", "false");
+	function element(cls: string, tag = "div"): HTMLElement {
+		const el = doc.createElement(tag);
+		el.className = cls;
+		return el;
+	}
+	function activatable(
+		el: HTMLElement,
+		label: string,
+		onActivate: (event: MouseEvent | KeyboardEvent) => void,
+	): void {
+		el.setAttribute("role", "button");
+		// Obsidian shows a tooltip for aria-label; a title would add the browser's own.
+		el.setAttribute("aria-label", label);
+		el.tabIndex = 0;
+		el.addEventListener("click", (event) => {
+			event.preventDefault();
+			if (!reorder.consumeSuppressClick()) {
+				onActivate(event);
+			}
+		});
+		el.addEventListener("keydown", (event) => {
+			if (event.key === "Enter" || event.key === " ") {
+				event.preventDefault();
+				onActivate(event);
+			}
+		});
 	}
 
-	function open(): void {
-		close();
-		const items = getItems();
-		if (items.length === 0) {
-			return;
+	const root = element(docked ? `${BASE} ${DOCK_CLASS}` : BASE);
+	root.setAttribute("role", "toolbar");
+	root.setAttribute("aria-label", docked ? "Writing dock" : "Formatting toolbar");
+	root.hidden = !docked;
+	// Keep the editor's focus and selection while the pointer uses a control.
+	root.addEventListener("mousedown", (event) => {
+		event.preventDefault();
+		// A new press starts a new click; only the click that ends a drag is swallowed.
+		reorder.consumeSuppressClick();
+	});
+
+	let model: SurfaceModel | null = null;
+	let pointerInside = false;
+	let focusInside = false;
+	let menu: { close: (restoreFocus: boolean) => void; trigger: HTMLElement } | null = null;
+
+	function reportDock(): void {
+		if (docked) {
+			const held = focusInside || menu !== null;
+			host.reportDock(pointerInside || held ? "reveal" : "leave", held);
 		}
-		const rect = trigger.getBoundingClientRect();
-		panel = doc.createElement("div");
-		panel.className = "unisastra-floaty-toolbar-dropdown-panel";
-		panel.setAttribute("role", "listbox");
-		for (const item of items) {
-			const row = doc.createElement("div");
-			row.className = "unisastra-floaty-toolbar-dropdown-item";
-			row.setAttribute("role", "option");
-			row.tabIndex = 0;
-			row.textContent = item.label;
-			const activate = () => {
-				item.onSelect();
-				close();
-			};
-			row.addEventListener("click", activate);
-			row.addEventListener("keydown", (event) => {
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					activate();
-				}
-			});
-			panel.appendChild(row);
+	}
+	root.addEventListener("mouseenter", () => {
+		undim();
+		pointerInside = true;
+		reportDock();
+	});
+	root.addEventListener("mouseleave", () => {
+		pointerInside = false;
+		reportDock();
+	});
+	root.addEventListener("focusin", () => {
+		undim();
+		focusInside = true;
+		reportDock();
+	});
+	root.addEventListener("focusout", (event) => {
+		if (!root.contains(event.relatedTarget as Node | null)) {
+			focusInside = false;
+			reportDock();
 		}
-		doc.body.appendChild(panel);
-		const win = doc.defaultView;
-		const panelRect = panel.getBoundingClientRect();
-		const maxLeft = (win?.innerWidth ?? panelRect.right) - panelRect.width - MARGIN_PX;
-		const left = Math.max(MARGIN_PX, Math.min(rect.left, maxLeft));
-		panel.style.left = `${left}px`;
-		panel.style.top =
-			getMode() === "dock"
-				? `${Math.max(MARGIN_PX, rect.top - panelRect.height - 4)}px`
-				: `${rect.bottom + 4}px`;
-		trigger.classList.add("is-open");
-		trigger.setAttribute("aria-expanded", "true");
+	});
+
+	// The pane is only watched while dimmed. The first mousemove just records where the pointer is:
+	// content scrolling under a still pointer fires one too, at unchanged screen coordinates.
+	let dimmed = false;
+	let pointerAt: string | null = null;
+	function onPaneMove(event: MouseEvent): void {
+		const at = `${event.screenX},${event.screenY}`;
+		if (pointerAt !== null && at !== pointerAt) {
+			undim();
+		} else {
+			pointerAt = at;
+		}
+	}
+	function undim(): void {
+		if (dimmed) {
+			dimmed = false;
+			mount.removeEventListener("mousemove", onPaneMove);
+			root.classList.remove(`${DOCK_CLASS}-dimmed`);
+		}
+	}
+
+	function openMenu(trigger: HTMLElement, label: string, items: readonly MenuItem[]): void {
+		const panel = element(`${BASE}-dropdown-panel`);
+		panel.setAttribute("role", "menu");
+		panel.setAttribute("aria-label", label);
+		const close = (restoreFocus: boolean) => {
+			if (menu?.trigger !== trigger) {
+				return;
+			}
+			menu = null;
+			doc.removeEventListener("mousedown", onOutside, true);
+			panel.remove();
+			trigger.classList.remove("is-open");
+			trigger.setAttribute("aria-expanded", "false");
+			if (restoreFocus && trigger.isConnected) {
+				trigger.focus();
+			}
+			reportDock();
+		};
 		const onOutside = (event: MouseEvent) => {
-			if (panel && !panel.contains(event.target as Node) && event.target !== trigger) {
-				close();
-				doc.removeEventListener("mousedown", onOutside, true);
+			const node = event.target as Node;
+			if (!(panel.contains(node) || trigger.contains(node))) {
+				close(false);
 			}
 		};
+		const rows = items.map((item) => {
+			const row = element(`${BASE}-dropdown-item`);
+			row.setAttribute("role", item.checked === undefined ? "menuitem" : "menuitemradio");
+			if (item.checked !== undefined) {
+				row.setAttribute("aria-checked", String(item.checked));
+			}
+			row.tabIndex = -1;
+			row.textContent = item.label;
+			row.addEventListener("click", () => {
+				// A refused action leaves focus here; an accepted one moves it to the editor.
+				close(true);
+				item.onSelect();
+			});
+			panel.appendChild(row);
+			return row;
+		});
+		panel.addEventListener("keydown", (event) => {
+			const index = rows.indexOf(doc.activeElement as HTMLElement);
+			const moves: Record<string, number> = {
+				ArrowDown: (index + 1) % rows.length,
+				ArrowUp: (index - 1 + rows.length) % rows.length,
+				Home: 0,
+				End: rows.length - 1,
+			};
+			if (Object.hasOwn(moves, event.key)) {
+				rows[moves[event.key] as number]?.focus();
+			} else if (event.key === "Enter" || event.key === " ") {
+				rows[index]?.click();
+			} else if (event.key === "Escape" || event.key === "Tab") {
+				close(true);
+			} else {
+				return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+		});
+
+		doc.body.appendChild(panel);
+		const anchor = trigger.getBoundingClientRect();
+		const size = panel.getBoundingClientRect();
+		const maxLeft = win.innerWidth - size.width - MARGIN_PX;
+		panel.style.left = `${Math.max(MARGIN_PX, Math.min(anchor.left, maxLeft))}px`;
+		const below = anchor.bottom + 4;
+		panel.style.top =
+			docked || below + size.height > win.innerHeight
+				? `${Math.max(MARGIN_PX, anchor.top - size.height - 4)}px`
+				: `${below}px`;
+		undim();
+		menu = { close, trigger };
+		trigger.classList.add("is-open");
+		trigger.setAttribute("aria-expanded", "true");
 		doc.addEventListener("mousedown", onOutside, true);
+		rows[
+			Math.max(
+				0,
+				items.findIndex((item) => item.checked),
+			)
+		]?.focus();
+		reportDock();
+	}
+	function menuTrigger(cls: string, label: string, getItems: () => MenuItem[]) {
+		const trigger = element(`${BASE}-dropdown-trigger${cls && ` ${cls}`}`);
+		const content = element("", "span");
+		const chevron = element(`${BASE}-chevron`, "span");
+		setIcon(chevron, "chevron-down");
+		trigger.append(content, chevron);
+		activatable(trigger, label, () => {
+			if (menu?.trigger === trigger) {
+				menu.close(false);
+				return;
+			}
+			menu?.close(false);
+			const items = getItems();
+			if (items.length > 0) {
+				openMenu(trigger, label, items);
+			}
+		});
+		trigger.setAttribute("aria-haspopup", "menu");
+		trigger.setAttribute("aria-expanded", "false");
+		return { content, trigger };
 	}
 
-	trigger.setAttribute("role", "button");
-	trigger.tabIndex = 0;
-	trigger.setAttribute("aria-haspopup", "listbox");
-	trigger.setAttribute("aria-expanded", "false");
-	trigger.addEventListener("click", (event) => {
-		event.preventDefault();
-		if (shouldSuppressClick() || isDisabled()) {
-			return;
-		}
-		if (panel) {
-			close();
-		} else {
-			open();
-		}
-	});
-	trigger.addEventListener("keydown", (event) => {
-		if (isDisabled()) {
-			return;
-		}
-		if (event.key === "Enter" || event.key === " ") {
-			event.preventDefault();
-			if (panel) {
-				close();
-			} else {
-				open();
-			}
-		} else if (event.key === "Escape") {
-			close();
-		}
-	});
-
-	return { close };
-}
-
-export const createFloatyToolbarSurface: SurfaceFactory = (
-	doc,
-	execute,
-	reportDockEvent,
-	_resetSession,
-	openCalloutManager,
-	togglePin,
-	reorderButtons,
-): ToolbarSurface => {
-	const win = doc.defaultView ?? window;
-	const el = doc.createElement("div");
-	el.className = "unisastra-floaty-toolbar";
-	el.setAttribute("role", "toolbar");
-	el.setAttribute("aria-label", "Formatting toolbar");
-	el.hidden = true;
-	el.addEventListener("mouseenter", () => reportDockEvent("reveal"));
-	el.addEventListener("mouseleave", () => reportDockEvent("leave"));
-
-	let currentMode: "dock" | "floating" = "floating";
-	const itemEls = new Map<ToolbarItemId, HTMLElement>();
-	let toolbarItemOrder: ToolbarItemId[] = TOOLBAR_BUTTONS.map((button) => button.id).concat([
-		"heading",
-		"callout",
-	]);
-
-	// Long-press-to-reorder: one gesture at a time for this window's toolbar.
-	// See reorder.ts for why this is per-surface state rather than a module
-	// singleton, and why entering the dragging phase always suppresses that
-	// gesture's trailing click.
+	// Long-press reorder: one gesture at a time per surface; see reorder.ts.
+	const itemEls = new Map<ToolbarActionId, HTMLElement>();
 	let ghostEl: HTMLElement | null = null;
 	let dragSourceEl: HTMLElement | null = null;
-	function findDropTarget(x: number, y: number): ToolbarItemId | null {
+	function findDropTarget(x: number, y: number): ToolbarActionId | null {
 		for (const [id, itemEl] of itemEls) {
 			const r = itemEl.getBoundingClientRect();
-			if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+			if (itemEl.isConnected && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
 				return id;
 			}
 		}
@@ -215,7 +316,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (
 	}
 	function clearDropHighlight(): void {
 		for (const itemEl of itemEls.values()) {
-			itemEl.classList.remove("unisastra-floaty-toolbar-drop-target");
+			itemEl.classList.remove(`${BASE}-drop-target`);
 		}
 	}
 	function onDragMove(event: MouseEvent): void {
@@ -227,13 +328,20 @@ export const createFloatyToolbarSurface: SurfaceFactory = (
 		const target = findDropTarget(event.clientX, event.clientY);
 		clearDropHighlight();
 		if (target) {
-			itemEls.get(target)?.classList.add("unisastra-floaty-toolbar-drop-target");
+			itemEls.get(target)?.classList.add(`${BASE}-drop-target`);
 		}
 	}
 	function onDragMouseUp(event: MouseEvent): void {
 		reorder.drop(findDropTarget(event.clientX, event.clientY));
 	}
-	const reorder = new LongPressReorder<ToolbarItemId>(() => toolbarItemOrder.slice(), {
+	function onDragKey(event: KeyboardEvent): void {
+		if (event.key === "Escape") {
+			event.preventDefault();
+			event.stopPropagation();
+			reorder.cancel();
+		}
+	}
+	const reorder = new LongPressReorder<ToolbarActionId>(() => model?.items ?? [], {
 		setTimeout: (fn, ms) => win.setTimeout(fn, ms),
 		clearTimeout: (handle) => win.clearTimeout(handle),
 		onDragStart: (itemId) => {
@@ -242,10 +350,9 @@ export const createFloatyToolbarSurface: SurfaceFactory = (
 				return;
 			}
 			dragSourceEl = sourceEl;
-			sourceEl.classList.add("unisastra-floaty-toolbar-drag-source");
+			sourceEl.classList.add(`${BASE}-drag-source`);
 			const rect = sourceEl.getBoundingClientRect();
-			const ghost = doc.createElement("div");
-			ghost.className = "unisastra-floaty-toolbar-drag-ghost";
+			const ghost = element(`${BASE}-drag-ghost`);
 			ghost.style.width = `${rect.width}px`;
 			ghost.style.height = `${rect.height}px`;
 			ghost.style.left = `${rect.left}px`;
@@ -257,212 +364,261 @@ export const createFloatyToolbarSurface: SurfaceFactory = (
 			ghostEl = ghost;
 			doc.addEventListener("mousemove", onDragMove);
 			doc.addEventListener("mouseup", onDragMouseUp, { once: true });
+			// The editor keeps focus during a drag, so Escape never reaches the toolbar itself.
+			doc.addEventListener("keydown", onDragKey, true);
 		},
 		onDragEnd: () => {
 			doc.removeEventListener("mousemove", onDragMove);
 			doc.removeEventListener("mouseup", onDragMouseUp);
-			dragSourceEl?.classList.remove("unisastra-floaty-toolbar-drag-source");
+			doc.removeEventListener("keydown", onDragKey, true);
+			dragSourceEl?.classList.remove(`${BASE}-drag-source`);
 			dragSourceEl = null;
 			ghostEl?.remove();
 			ghostEl = null;
 			clearDropHighlight();
 		},
-		onReorder: (newOrder) => reorderButtons(newOrder),
-	});
-	el.addEventListener("keydown", (event) => {
-		if (event.key === "Escape") {
-			reorder.cancel();
-			reportDockEvent("leave");
-		}
-	});
-
-	function attachLongPress(itemEl: HTMLElement, itemId: ToolbarItemId): void {
-		itemEl.addEventListener("mousedown", (event) => {
-			if (event.button !== 0) {
-				return;
+		onReorder: (order) => {
+			if (model) {
+				host.reorder(model.mode, order);
 			}
-			reorder.pressStart(itemId);
+		},
+	});
+	function addItem(id: ToolbarActionId, itemEl: HTMLElement): void {
+		itemEl.addEventListener("mousedown", (event) => {
+			if (event.button === 0) {
+				reorder.pressStart(id);
+			}
 		});
 		itemEl.addEventListener("mouseup", () => reorder.cancelPending());
 		itemEl.addEventListener("mouseleave", () => reorder.cancelPending());
+		itemEls.set(id, itemEl);
 	}
 
+	function run(action: ToolbarAction): void {
+		host.execute(action, host.capture());
+	}
+	/** Menu actions keep the target from when the menu opened. */
+	function pinned(target: ToolbarTarget | null, action: ToolbarAction): () => void {
+		return () => host.execute(action, target);
+	}
 	for (const { id, action, icon, title } of TOOLBAR_BUTTONS) {
-		const button = doc.createElement("div");
-		button.className = "unisastra-floaty-toolbar-button";
-		button.setAttribute("role", "button");
-		button.tabIndex = 0;
+		const button = element(`${BASE}-button`);
 		setIcon(button, icon);
-		button.title = title;
-		button.setAttribute("aria-label", title);
-		button.addEventListener("click", (event) => {
-			event.preventDefault();
-			if (reorder.consumeSuppressClick()) {
-				return;
-			}
-			execute(action);
-		});
-		button.addEventListener("keydown", (event) => {
-			if (event.key === "Enter" || event.key === " ") {
-				event.preventDefault();
-				execute(action);
-			}
-		});
-		attachLongPress(button, id);
-		itemEls.set(id, button);
+		activatable(button, title, () => run(action));
+		addItem(id, button);
 	}
-
-	const headingTrigger = doc.createElement("div");
-	headingTrigger.className = "unisastra-floaty-toolbar-dropdown-trigger";
-	headingTrigger.setAttribute("aria-label", "Heading level");
-	const headingLabel = doc.createElement("span");
-	headingLabel.textContent = "P";
-	headingTrigger.appendChild(headingLabel);
-	const headingChevron = doc.createElement("span");
-	headingChevron.className = "unisastra-floaty-toolbar-chevron";
-	setIcon(headingChevron, "chevron-down");
-	headingTrigger.appendChild(headingChevron);
-	let headingDisabled = false;
-	const headingDropdown = attachDropdown(
-		doc,
-		headingTrigger,
-		() =>
-			HEADING_OPTIONS.map((option) => ({
-				label: option.full,
-				onSelect: () => execute({ kind: "heading", level: option.level }),
-			})),
-		() => currentMode,
-		() => headingDisabled,
-		() => reorder.consumeSuppressClick(),
-	);
-	attachLongPress(headingTrigger, "heading");
-	itemEls.set("heading", headingTrigger);
-
-	const calloutTrigger = doc.createElement("div");
-	calloutTrigger.className =
-		"unisastra-floaty-toolbar-dropdown-trigger unisastra-floaty-toolbar-callout-trigger";
-	calloutTrigger.setAttribute("aria-label", "Insert callout");
-	calloutTrigger.title = "Insert callout";
-	const calloutIcon = doc.createElement("span");
-	setIcon(calloutIcon, "quote");
-	calloutTrigger.appendChild(calloutIcon);
-	const calloutChevron = doc.createElement("span");
-	calloutChevron.className = "unisastra-floaty-toolbar-chevron";
-	setIcon(calloutChevron, "chevron-down");
-	calloutTrigger.appendChild(calloutChevron);
-	let latestCalloutOptions: readonly ToolbarCalloutOption[] = [];
-	const calloutDropdown = attachDropdown(
-		doc,
-		calloutTrigger,
-		() => [
-			...latestCalloutOptions.map((option) => ({
-				label: option.label,
-				onSelect: () => execute({ kind: "callout", id: option.id }),
-			})),
-			{ label: "Manage callouts…", onSelect: () => openCalloutManager() },
-		],
-		() => currentMode,
-		() => false,
-		() => reorder.consumeSuppressClick(),
-	);
-	attachLongPress(calloutTrigger, "callout");
-	itemEls.set("callout", calloutTrigger);
-
-	const trailingDivider = createDivider(doc);
-
-	const pinButton = doc.createElement("div");
-	pinButton.className = "unisastra-floaty-toolbar-pin-btn";
-	pinButton.setAttribute("role", "button");
-	pinButton.tabIndex = 0;
-	pinButton.title = "Pin toolbar as a dock";
-	pinButton.setAttribute("aria-label", "Pin toolbar as a dock");
-	setIcon(pinButton, "pin");
-	pinButton.addEventListener("click", (event) => {
-		event.preventDefault();
-		togglePin();
-	});
-	pinButton.addEventListener("keydown", (event) => {
-		if (event.key === "Enter" || event.key === " ") {
-			event.preventDefault();
-			togglePin();
+	const heading = menuTrigger("", "Heading level", () => {
+		if (model?.headingLevel === -1) {
+			return [];
 		}
+		const target = host.capture();
+		return HEADING_OPTIONS.map(({ full, level }) => ({
+			label: full,
+			checked: level === model?.headingLevel,
+			onSelect: pinned(target, { kind: "heading", level }),
+		}));
 	});
+	addItem("heading", heading.trigger);
+	const callout = menuTrigger(`${BASE}-callout-trigger`, "Insert callout", () => {
+		const target = host.capture();
+		return [
+			...(model?.callouts ?? []).map(({ id, label }) => ({
+				label,
+				onSelect: pinned(target, { kind: "callout", id }),
+			})),
+			{ label: "Manage callouts…", onSelect: host.openCalloutManager },
+		];
+	});
+	setIcon(callout.content, "quote");
+	addItem("callout", callout.trigger);
 
-	let lastOrderSignature = "";
-	function applyOrder(order: readonly ToolbarItemId[]): void {
-		const signature = order.join(",");
-		if (signature === lastOrderSignature) {
+	const picker = menuTrigger(`${BASE}-mode-picker`, "Writing mode", () =>
+		(model?.modes ?? []).map(({ mode, label }) => ({
+			label,
+			checked: mode === model?.mode,
+			onSelect: () => host.selectMode(mode),
+		})),
+	);
+	const pin = element(`${BASE}-pin-btn`);
+	setIcon(pin, "pin");
+	activatable(pin, docked ? "Turn off dock" : "Show or hide dock", () => host.togglePin());
+
+	// Outside the reorderable actions, so the way out of full screen survives peek and Hemingway.
+	const focusButton = element(`${BASE}-button ${BASE}-focus-btn`);
+	activatable(focusButton, "Enter writing focus", () => host.toggleFocus());
+
+	const actions = element(`${BASE}-actions`);
+	if (docked) {
+		mount.classList.add(`${DOCK_CLASS}-host`);
+		root.append(picker.trigger, focusButton);
+	}
+	root.append(actions);
+	mount.appendChild(root);
+
+	function guidedButton(cls: string, step: () => GuidedStep | null | undefined): HTMLElement {
+		const button = element(`${BASE}-button ${BASE}-${cls}`);
+		activatable(button, "", (event) => {
+			// The second click of a double click, or a held key, must not run the next step.
+			const repeated = (event as MouseEvent).detail > 1 || (event as KeyboardEvent).repeat;
+			const id = step()?.id;
+			if (!(repeated || model?.locked) && id) {
+				host.runGuided(id);
+			}
+		});
+		return button;
+	}
+	let guided: ReturnType<typeof createGuided> | null = null;
+	function createGuided() {
+		const box = element(`${BASE}-guided`);
+		const primary = guidedButton("guided-primary", () => model?.guided?.primary);
+		const icon = element(`${BASE}-guided-icon`, "span");
+		primary.append(icon);
+		const secondary = guidedButton("guided-secondary", () => model?.guided?.secondary);
+		box.append(primary, secondary);
+		return { box, icon, primary, secondary };
+	}
+	// Changes what differs only: replacing elements would drop focus, and tooltips flicker.
+	function setStep(
+		button: HTMLElement,
+		icon: HTMLElement,
+		step: GuidedStep,
+		locked: boolean,
+	): void {
+		if (button.getAttribute("aria-label") !== step.label) {
+			button.setAttribute("aria-label", step.label);
+		}
+		if (icon.getAttribute("data-step") !== step.icon) {
+			icon.setAttribute("data-step", step.icon);
+			setIcon(icon, step.icon);
+		}
+		button.setAttribute("aria-disabled", String(locked));
+	}
+	function applyGuided(view: GuidedView | null, locked: boolean): void {
+		if (!view) {
+			guided?.box.remove();
+			guided = null;
 			return;
 		}
-		lastOrderSignature = signature;
-		for (const id of order) {
-			const itemEl = itemEls.get(id);
-			if (itemEl) {
-				el.appendChild(itemEl);
-			}
+		if (!guided) {
+			guided = createGuided();
+			root.insertBefore(guided.box, actions);
 		}
-		el.appendChild(trailingDivider);
-		el.appendChild(pinButton);
+		const { primary, icon, secondary } = guided;
+		setStep(primary, icon, view.primary, locked);
+		primary.classList.toggle(`${BASE}-guided-active`, view.ticking);
+		secondary.hidden = !view.secondary;
+		if (view.secondary) {
+			setStep(secondary, secondary, view.secondary, locked);
+		}
 	}
-	applyOrder(toolbarItemOrder);
 
-	doc.body.appendChild(el);
+	function optionalItem(id: OptionalActionId, next: SurfaceModel): HTMLElement | null {
+		const view = next.optional[id];
+		if (!view) {
+			return null;
+		}
+		let button = itemEls.get(id);
+		if (!button) {
+			button = element(`${BASE}-button`);
+			setIcon(button, view.icon);
+			activatable(button, view.label, () => host.runOptional(id));
+			addItem(id, button);
+		}
+		return button;
+	}
+	let focused: boolean | null = null;
+	function applyFocus(next: boolean): void {
+		if (next === focused) {
+			return;
+		}
+		focused = next;
+		const label = next ? "Leave writing focus" : "Enter writing focus";
+		focusButton.setAttribute("aria-label", label);
+		focusButton.setAttribute("aria-pressed", String(next));
+		setIcon(focusButton, next ? "minimize" : "maximize");
+	}
+	let layout = "";
+	function applyItems(next: SurfaceModel): void {
+		const signature = JSON.stringify([next.mode, next.items, Object.keys(next.optional)]);
+		if (signature === layout) {
+			return;
+		}
+		layout = signature;
+		// A gesture or menu belongs to the list it started from.
+		reorder.cancel();
+		menu?.close(false);
+		const visible = next.items.flatMap((id) => {
+			const itemEl = isOptional(id) ? optionalItem(id, next) : itemEls.get(id);
+			return itemEl ? [itemEl] : [];
+		});
+		actions.replaceChildren(...visible, element(`${BASE}-divider`), pin);
+	}
+	function isOptional(id: ToolbarActionId): id is OptionalActionId {
+		return !(id === "heading" || id === "callout" || TOOLBAR_BUTTONS.some((b) => b.id === id));
+	}
 
 	return {
-		destroy() {
-			reorder.cancel();
-			doc.removeEventListener("mousemove", onDragMove);
-			doc.removeEventListener("mouseup", onDragMouseUp);
-			ghostEl?.remove();
-			ghostEl = null;
-			headingDropdown.close();
-			calloutDropdown.close();
-			el.remove();
+		dim() {
+			if (!docked || dimmed || focusInside || menu) {
+				return;
+			}
+			dimmed = true;
+			pointerAt = null;
+			root.classList.add(`${DOCK_CLASS}-dimmed`);
+			mount.addEventListener("mousemove", onPaneMove);
 		},
-		update(view, settings, dockVisible, _elapsed, calloutOptions) {
-			currentMode = settings.mode;
-			latestCalloutOptions = calloutOptions;
-			toolbarItemOrder = settings.buttonOrder;
-			applyOrder(settings.buttonOrder);
-			pinButton.classList.toggle("is-pinned", settings.mode === "dock");
-			if (view) {
-				const line = view.state.doc.lineAt(view.state.selection.main.head);
-				const level = detectHeadingLevel(line.text);
-				headingDisabled = level === -1;
-				headingTrigger.classList.toggle("is-disabled", headingDisabled);
-				if (!headingDisabled) {
-					const option = HEADING_OPTIONS.find((entry) => entry.level === level);
-					headingLabel.textContent = option?.short ?? "P";
-				}
+		destroy() {
+			undim();
+			reorder.cancel();
+			menu?.close(false);
+			if (docked) {
+				mount.classList.remove(`${DOCK_CLASS}-host`);
 			}
-			if (settings.mode === "dock") {
-				el.classList.add(DOCK_CLASS);
-				el.style.removeProperty("top");
-				el.style.removeProperty("left");
-				const statusBarHeight =
-					doc.querySelector(".status-bar")?.getBoundingClientRect().height ?? 0;
-				el.style.bottom = `${dockBottomOffsetPx(statusBarHeight)}px`;
-				if (!view) {
-					headingDropdown.close();
-					calloutDropdown.close();
+			root.remove();
+		},
+		rect: () => (root.hidden ? null : root.getBoundingClientRect()),
+		update(next) {
+			applyItems(next);
+			model = next;
+			pin.classList.toggle("is-pinned", next.docked);
+			pin.setAttribute("aria-pressed", String(next.docked));
+			const option = HEADING_OPTIONS.find(({ level }) => level === next.headingLevel);
+			heading.content.textContent = option?.short ?? "–";
+			heading.trigger.classList.toggle("is-disabled", !option);
+			// Hemingway forbids edits, never the way out of the mode.
+			for (const [id, itemEl] of itemEls) {
+				const disabled = !isOptional(id) && (next.locked || (id === "heading" && !option));
+				itemEl.setAttribute("aria-disabled", String(disabled));
+			}
+			if (docked) {
+				const label = next.modes.find(({ mode }) => mode === next.mode)?.label ?? next.mode;
+				if (!next.dimAllowed) {
+					undim();
 				}
-				el.hidden = !view;
-				el.classList.toggle("unisastra-floaty-toolbar-dock-peek", !dockVisible);
+				applyFocus(next.focused);
+				applyGuided(next.guided, next.locked);
+				picker.content.textContent = label;
+				picker.trigger.setAttribute("aria-label", `Writing mode: ${label}`);
+				root.classList.toggle(`${DOCK_CLASS}-unibody`, next.dockStyle === "unibody");
+				root.classList.toggle(`${DOCK_CLASS}-peek`, !next.expanded);
+				const statusBar = doc.querySelector(".status-bar")?.getBoundingClientRect() ?? null;
+				const overlap = statusBarOverlapPx(mount.getBoundingClientRect(), statusBar);
+				root.style.setProperty("--unisastra-dock-inset", `${overlap}px`);
 				return;
 			}
-			el.classList.remove(DOCK_CLASS, "unisastra-floaty-toolbar-dock-peek");
-			el.style.removeProperty("bottom");
-			const range = view?.state.selection.main;
-			const coords = range && !range.empty ? view?.coordsAtPos(range.head) : null;
-			if (!coords) {
-				headingDropdown.close();
-				calloutDropdown.close();
-				el.hidden = true;
+			root.hidden = !next.selection;
+			if (!next.selection) {
+				menu?.close(false);
 				return;
 			}
-			el.hidden = false;
-			el.style.top = `${Math.max(coords.top - el.offsetHeight - MARGIN_PX, MARGIN_PX)}px`;
-			el.style.left = `${Math.max(coords.left - el.offsetWidth / 2, MARGIN_PX)}px`;
+			const { left, top } = selectionPlacement(
+				next.selection,
+				{ width: root.offsetWidth, height: root.offsetHeight },
+				{ width: win.innerWidth, height: win.innerHeight },
+				next.dockRect,
+			);
+			root.style.left = `${left}px`;
+			root.style.top = `${top}px`;
 		},
 	};
 };

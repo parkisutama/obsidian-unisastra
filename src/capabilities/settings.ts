@@ -141,7 +141,7 @@ export interface CompatibilitySettings {
 	isGFMAnchorCompatibilityEnabled: boolean;
 }
 
-export type WritingMode = "idea" | "writing" | "editing" | "normal" | "none";
+export type WritingMode = "idea" | "writing" | "editing" | "normal" | "journaling" | "none";
 
 export interface WritingModePreset {
 	currentLine: boolean;
@@ -156,7 +156,20 @@ export interface WritingModePreset {
 
 export interface WritingModeSettings {
 	activeMode: WritingMode;
+	noteModes: Record<string, WritingMode>;
 	presets: Record<Exclude<WritingMode, "none">, WritingModePreset>;
+	rememberNotes: boolean;
+}
+
+const JOURNAL_SOURCES = ["custom", "core", "navigator", "auto"] as const;
+const AUTO_TIME = ["off", "desktop", "all"] as const;
+
+export interface JournalingSettings {
+	source: (typeof JOURNAL_SOURCES)[number];
+	folder: string;
+	pattern: string;
+	autoDetect: boolean;
+	autoTime: (typeof AUTO_TIME)[number];
 }
 
 export interface UnisastraSettings {
@@ -168,6 +181,7 @@ export interface UnisastraSettings {
 	foldPersist: FoldPersistSettings;
 	general: GeneralSettings;
 	hemingwayMode: HemingwayModeSettings;
+	journaling: JournalingSettings;
 	keepLinesAboveAndBelow: KeepLinesAboveAndBelowSettings;
 	maxChars: MaxCharsSettings;
 	outliner: OutlinerSettings;
@@ -291,6 +305,14 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 		isShowHemingwayModeStatusBarEnabled: true,
 		hemingwayModeStatusBarText: "Hemingway",
 	},
+	journaling: {
+		source: "custom",
+		folder: "Daily",
+		pattern: "YYYY-MM-DD",
+		autoDetect: false,
+		// Mobile waits for JF-A5 on real keyboards.
+		autoTime: "desktop",
+	},
 	showWhitespace: {
 		isShowWhitespaceEnabled: false,
 		isShowSpacesEnabled: true,
@@ -320,6 +342,8 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 	},
 	writingMode: {
 		activeMode: "none",
+		noteModes: {},
+		rememberNotes: false,
 		presets: {
 			idea: {
 				outliner: true,
@@ -356,6 +380,16 @@ export const DEFAULT_SETTINGS: UnisastraSettings = {
 				hemingwayMode: false,
 				writingFocus: false,
 				typewriter: false,
+				dimming: false,
+				currentLine: false,
+				showWhitespace: false,
+				maxChars: false,
+			},
+			journaling: {
+				outliner: true,
+				hemingwayMode: false,
+				writingFocus: false,
+				typewriter: true,
 				dimming: false,
 				currentLine: false,
 				showWhitespace: false,
@@ -568,6 +602,7 @@ function migrateSettings(legacy: Partial<LegacyUnisastraSettings>): UnisastraSet
 			cursorPositions: {},
 		},
 		hemingwayMode: migrateHemingwaySettings(legacy),
+		journaling: { ...DEFAULT_SETTINGS.journaling },
 		showWhitespace: { ...DEFAULT_SETTINGS.showWhitespace },
 		outliner: { ...DEFAULT_SETTINGS.outliner },
 		blockId: { ...DEFAULT_SETTINGS.blockId },
@@ -577,12 +612,51 @@ function migrateSettings(legacy: Partial<LegacyUnisastraSettings>): UnisastraSet
 	};
 }
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+function normalizeNoteModes(value: unknown): Record<string, WritingMode> {
+	if (!isPlainObject(value)) {
+		return {};
+	}
+	return Object.fromEntries(
+		Object.entries(value).filter((entry): entry is [string, WritingMode] => {
+			const [path, mode] = entry;
+			return (
+				!Object.hasOwn(Object.prototype, path) &&
+				!path.includes("\\") &&
+				!path.includes("\0") &&
+				!/^[a-z]:\//i.test(path) &&
+				path.split("/").every((part) => part.trim() && part !== "." && part !== "..") &&
+				// Unknown modes may come from a newer version; sessions skip them, saving keeps them.
+				typeof mode === "string" &&
+				mode !== ""
+			);
+		}),
+	);
+}
+
+// Stored values of the wrong type would reach path matching later, so fall back per field.
+function normalizeJournalingSettings(value: unknown): JournalingSettings {
+	const stored = isPlainObject(value) ? value : {};
+	const fallback = DEFAULT_SETTINGS.journaling;
+	return {
+		source: JOURNAL_SOURCES.find((source) => source === stored.source) ?? fallback.source,
+		folder: typeof stored.folder === "string" ? stored.folder : fallback.folder,
+		pattern: typeof stored.pattern === "string" ? stored.pattern : fallback.pattern,
+		autoDetect: typeof stored.autoDetect === "boolean" ? stored.autoDetect : fallback.autoDetect,
+		autoTime: AUTO_TIME.find((value) => value === stored.autoTime) ?? fallback.autoTime,
+	};
+}
+
 function mergeWritingModeSettings(
 	settings: Partial<WritingModeSettings> | undefined,
 ): WritingModeSettings {
 	return {
 		...DEFAULT_SETTINGS.writingMode,
 		...settings,
+		noteModes: normalizeNoteModes(settings?.noteModes),
+		rememberNotes: settings?.rememberNotes === true,
 		presets: {
 			idea: {
 				...DEFAULT_SETTINGS.writingMode.presets.idea,
@@ -600,12 +674,13 @@ function mergeWritingModeSettings(
 				...DEFAULT_SETTINGS.writingMode.presets.normal,
 				...settings?.presets?.normal,
 			},
+			journaling: {
+				...DEFAULT_SETTINGS.writingMode.presets.journaling,
+				...settings?.presets?.journaling,
+			},
 		},
 	};
 }
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
 
 // The legacy cursor file is read from disk, so its shape is not guaranteed. Keep only what the
 // cursor feature can use: a map from file path to a position object. Anything else is dropped
@@ -681,7 +756,11 @@ export async function applyStartupMigrations(
 
 	// Clone: groups missing from data.json must not alias DEFAULT_SETTINGS, which later writes mutate.
 	const merged: UnisastraSettings = structuredClone(DEFAULT_SETTINGS);
+	merged.toolbar = normalizeToolbarSettings(settings.toolbar);
 	for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof UnisastraSettings>) {
+		if (key === "toolbar") {
+			continue;
+		}
 		if (settings[key] !== undefined) {
 			if (key === "writingMode") {
 				merged.writingMode = mergeWritingModeSettings(settings.writingMode);
@@ -692,8 +771,8 @@ export async function applyStartupMigrations(
 			merged[key] = { ...merged[key], ...settings[key] };
 		}
 	}
-	merged.toolbar = normalizeToolbarSettings(settings.toolbar);
 	merged.callouts = normalizeCalloutSettings(settings.callouts);
+	merged.journaling = normalizeJournalingSettings(settings.journaling);
 	merged.foldPersist.foldState = normalizeFoldState(merged.foldPersist.foldState);
 	return merged;
 }

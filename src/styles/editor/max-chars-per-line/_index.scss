@@ -3,14 +3,14 @@
 // Copyright (c) 2023-2026 Davis Riedel
 // Modifications Copyright (C) 2025-2026 Parkis Utama
 
-body.unisastra-max-chars-per-line {
+:is(body.unisastra-max-chars-per-line .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-max-chars-per-line) {
 	.cm-sizer {
 		max-width: var(--max-chars-per-line);
 		margin: auto;
 	}
 }
 
-body.unisastra-warn-long-line {
+:is(body.unisastra-warn-long-line .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-warn-long-line) {
 	--unisastra-warn-long-line-bg: rgb(255 100 50 / 12%);
 	--unisastra-warn-long-line-border: rgb(255 100 50 / 50%);
 

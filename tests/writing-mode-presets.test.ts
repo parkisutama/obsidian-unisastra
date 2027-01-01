@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from "@/capabilities/settings";
 const CH_UNIT_PATTERN = /ch/;
 const CHARACTER_COUNT_PATTERN = /character count/;
 
-function render(feature: WritingModePresetConfig, mode: "idea" | "writing") {
+function render(feature: WritingModePresetConfig, mode: "idea" | "writing" | "journaling") {
 	const rows: Array<{
 		name: string;
 		desc?: string;
@@ -65,7 +65,9 @@ describe("writing mode recipe details", () => {
 		};
 		const feature = new WritingModePresetConfig(tm as never);
 		const rows = render(feature, "idea");
-		expect(rows).toHaveLength(9);
+		expect(rows).toHaveLength(8);
+		expect(rows.some((row) => row.name === "Writing Focus")).toBe(false);
+		expect(tm.settings.writingMode.presets.idea.writingFocus).toBe(true);
 		expect(rows[0].name).toBe("Idea mode");
 		rows.find((row) => row.name === "Outliner")?.change?.(false);
 		expect(tm.settings.writingMode.presets.idea.outliner).toBe(false);
@@ -87,4 +89,16 @@ describe("writing mode recipe details", () => {
 		expect(lineWidthRow?.desc).toMatch(CH_UNIT_PATTERN);
 		expect(lineWidthRow?.desc).toMatch(CHARACTER_COUNT_PATTERN);
 	});
+});
+
+it("JM-01 edits the Journaling recipe like any other", () => {
+	const tm = {
+		settings: structuredClone(DEFAULT_SETTINGS),
+		saveSettings: vi.fn().mockResolvedValue(undefined),
+	};
+	const rows = render(new WritingModePresetConfig(tm as never), "journaling");
+	expect(rows[0].name).toBe("Journaling mode");
+	expect(rows[0].desc).toContain("Outliner and Typewriter are on by default");
+	rows.find((row) => row.name === "Outliner")?.change?.(false);
+	expect(tm.settings.writingMode.presets.journaling.outliner).toBe(false);
 });

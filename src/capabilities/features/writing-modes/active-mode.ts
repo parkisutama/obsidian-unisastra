@@ -1,130 +1,92 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2025-2026 Parkis Utama
 
-import type { SettingGroup } from "obsidian";
+import { Notice, type Setting, type SettingGroup } from "obsidian";
 import { Feature } from "@/capabilities/base/feature";
-import type { WritingMode, WritingModePreset } from "@/capabilities/settings";
-
-const MANAGED_FEATURES: Array<{
-	settingKey: string;
-	presetKey: keyof WritingModePreset;
-	featureGroup: string;
-}> = [
-	{
-		presetKey: "outliner",
-		featureGroup: "outliner",
-		settingKey: "outliner.isOutlinerEnabled",
-	},
-	{
-		presetKey: "hemingwayMode",
-		featureGroup: "hemingwayMode",
-		settingKey: "hemingwayMode.isHemingwayModeEnabled",
-	},
-	{
-		presetKey: "typewriter",
-		featureGroup: "typewriter",
-		settingKey: "typewriter.isTypewriterScrollEnabled",
-	},
-	{
-		presetKey: "dimming",
-		featureGroup: "dimming",
-		settingKey: "dimming.isDimUnfocusedEnabled",
-	},
-	{
-		presetKey: "currentLine",
-		featureGroup: "currentLine",
-		settingKey: "currentLine.isHighlightCurrentLineEnabled",
-	},
-	{
-		presetKey: "showWhitespace",
-		featureGroup: "showWhitespace",
-		settingKey: "showWhitespace.isShowWhitespaceEnabled",
-	},
-	{
-		presetKey: "maxChars",
-		featureGroup: "maxChar",
-		settingKey: "maxChars.isMaxCharsPerLineEnabled",
-	},
-	{
-		presetKey: "maxChars",
-		featureGroup: "maxChar",
-		settingKey: "maxChars.isWarnLongLineEnabled",
-	},
-];
+import type { WritingMode } from "@/capabilities/settings";
+import { WRITING_MODES } from "./modes";
 
 export default class WritingModeActive extends Feature {
 	readonly settingKey = "writingMode.activeMode" as const;
 
 	registerSetting(settingGroup: SettingGroup): void {
-		const currentMode = this.tm.settings.writingMode.activeMode;
+		const target = this.tm.writingModeContext.captureActive();
+		const currentMode = target
+			? this.tm.writingModes.current(target)
+			: this.tm.settings.writingMode.activeMode;
 
 		settingGroup.addSetting((setting) =>
 			setting
 				.setName("Active writing mode")
 				.setDesc(
-					"Activate a saved preset recipe. Normal enables outliner by default. Choose none to manage features manually without undoing current states.",
+					"Choose a preset for this editor. Manual keeps its current effects. Use the writing focus command to change fullscreen.",
 				)
 				.setClass("unisastra-setting")
 				.addDropdown((dropdown) => {
+					for (const { mode, label } of WRITING_MODES) {
+						dropdown.addOption(mode, label);
+					}
 					dropdown
-						.addOption("none", "None")
-						.addOption("idea", "Idea")
-						.addOption("writing", "Writing")
-						.addOption("editing", "Editing")
-						.addOption("normal", "Normal")
 						.setValue(currentMode)
+						.setDisabled(!target)
 						.onChange((newValue) => {
-							this.applyMode(newValue as WritingMode);
-							this.tm.saveSettings().catch((error) => {
-								console.error("Failed to save settings:", error);
-							});
+							if (target && this.tm.writingModeContext.validate(target, { requireActive: true })) {
+								this.tm.writingModes.select(target, newValue as WritingMode);
+							} else {
+								dropdown.setValue(currentMode);
+							}
 						});
 				}),
 		);
-	}
-
-	override load() {
-		// Don't apply mode on load — features load their own saved state
-	}
-
-	applyMode(mode: WritingMode) {
-		this.setSettingValue(mode);
-
-		if (mode === "none") {
-			return;
-		}
-
-		const preset = this.tm.settings.writingMode.presets[mode];
-		this.applyPreset(preset);
-	}
-
-	applyPreset(preset: WritingModePreset) {
-		for (const entry of MANAGED_FEATURES) {
-			const category = this.tm.features[entry.featureGroup];
-			if (!category) {
-				continue;
+		let note: Setting | undefined;
+		const options = this.tm.settings.writingMode;
+		settingGroup.addSetting((setting) =>
+			setting
+				.setName("Remember modes for individual notes")
+				.setDesc(
+					"Only notes saved explicitly get a preference. Turning this off keeps saved preferences.",
+				)
+				.addToggle((toggle) =>
+					toggle.setValue(options.rememberNotes).onChange(async (enabled) => {
+						options.rememberNotes = enabled;
+						note?.setDisabled(!enabled);
+						try {
+							await this.tm.saveSettings();
+						} catch (error) {
+							if (options.rememberNotes === enabled) {
+								options.rememberNotes = !enabled;
+								toggle.setValue(!enabled);
+								note?.setDisabled(enabled);
+							}
+							console.error("Unable to save writing mode settings", error);
+							new Notice("Could not save writing mode settings.");
+						}
+					}),
+				),
+		);
+		if (!target) return;
+		const describe = () =>
+			note?.setDesc(`Saved mode: ${options.noteModes[target.file.path] ?? "No preference"}`);
+		const save = async (remove: boolean) => {
+			try {
+				await this.tm.notePreferences.save(
+					target,
+					remove ? null : this.tm.writingModes.current(target),
+				);
+				describe();
+			} catch (error) {
+				console.error("Unable to save note preference", error);
+				new Notice("Could not save this preference. Check the active note and try again.");
 			}
-
-			const feature = category[entry.settingKey];
-			if (feature && "applyValue" in feature) {
-				(feature as { applyValue: (value: boolean) => void }).applyValue(preset[entry.presetKey]);
-			}
-		}
-
-		const writingFocusCommand = this.tm.commands?.["writing-focus"];
-		if (
-			writingFocusCommand &&
-			typeof (
-				writingFocusCommand as unknown as {
-					setWritingFocusEnabled?: (isEnabled: boolean) => void;
-				}
-			).setWritingFocusEnabled === "function"
-		) {
-			(
-				writingFocusCommand as unknown as {
-					setWritingFocusEnabled: (isEnabled: boolean) => void;
-				}
-			).setWritingFocusEnabled(preset.writingFocus);
-		}
+		};
+		settingGroup.addSetting((setting) => {
+			note = setting
+				.setName(`Mode for ${target.file.basename}`)
+				.addButton((button) => button.setButtonText("Save current mode").onClick(() => save(false)))
+				.addButton((button) => button.setButtonText("Forget").onClick(() => save(true)))
+				.setDisabled(!options.rememberNotes);
+			describe();
+		});
 	}
+	override load() {}
 }

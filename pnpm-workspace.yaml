@@ -10,9 +10,11 @@ allowBuilds:
 overrides:
   "@codemirror/state": "6.5.0"
   "@codemirror/view": "6.38.6"
-  # GHSA-g3hv-75wg-m249: dev-only, reached through typescript-eslint. Added 2026-11-16.
-  # Remove when `pnpm why minimatch` shows no copy below 11.0.1 without this override.
-  "minimatch@>=7 <11.0.1": "11.0.8"
+  # Dev-only. Removing these restores vulnerable minimatch 8, 9 and 10 (GHSA-g3hv-75wg-m249).
+  # Drop each pin when that parent resolves safely on its own. GHSA-p9q2-3w37-w9wr needs >=11.0.25.
+  "eslint-plugin-json-schema-validator>minimatch": "11.0.31"
+  "eslint-plugin-n>minimatch": "11.0.31"
+  "@typescript-eslint/typescript-estree>minimatch": "11.0.31"
 
 # eslint-plugin-obsidianmd pins its obsidian peer to 1.8.7; the plugin targets a newer API.
 peerDependencyRules:

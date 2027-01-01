@@ -3,6 +3,7 @@
 // Copyright (c) 2023-2026 Davis Riedel
 // Modifications Copyright (C) 2025-2026 Parkis Utama
 
+import { WRITING_MODES } from "@/capabilities/features/writing-modes/modes";
 import type UnisastraCore from "@/lib";
 import type { AbstractCommand } from "../base/abstract-command";
 import { CopyBlockEmbed } from "./copy-block-embed";
@@ -12,6 +13,7 @@ import { FocusNextSibling } from "./focus-next-sibling";
 import { FocusParent } from "./focus-parent";
 import { FocusPreviousSibling } from "./focus-previous-sibling";
 import { GenerateBlockId } from "./generate-block-id";
+import { journalCommands } from "./journal";
 import { MoveTypewriterDown, MoveTypewriterUp } from "./move-typewriter";
 import { OutlineFilterAll } from "./outline-filter-all";
 import { OutlineFilterBranch } from "./outline-filter-branch";
@@ -20,7 +22,7 @@ import { OutlineFilterTasks } from "./outline-filter-tasks";
 import { OutlinerFocus } from "./outliner-focus";
 import { OutlinerUnfocus } from "./outliner-unfocus";
 import { RevealActiveOutlineNode } from "./reveal-active-outline-node";
-import SetWritingModeCommand, { WRITING_MODES } from "./set-writing-mode";
+import SetWritingModeCommand from "./set-writing-mode";
 import { ToggleDimming } from "./toggle-dimming";
 import { ToggleHemingwayMode } from "./toggle-hemingway-mode";
 import { TogglePlugin } from "./toggle-plugin";
@@ -58,6 +60,7 @@ export function getCommands(tm: UnisastraCore): Record<string, AbstractCommand> 
 			new GenerateBlockId(tm),
 			new ManageCalloutsCommand(tm),
 			...toolbarActionCommands(tm),
+			...journalCommands(tm),
 			...WRITING_MODES.map(({ mode, label }) => new SetWritingModeCommand(tm, mode, label)),
 		].map((cmd) => [cmd.commandKey, cmd]),
 	);

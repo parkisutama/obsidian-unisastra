@@ -9,7 +9,12 @@ export function createToolbarSelectionExtension(controller: ToolbarController) {
 		controller.attach(view);
 		return {
 			update: (update) => {
-				if (update.docChanged) {
+				// Toolbar and journal actions also change the document; neither is typing.
+				const typed = update.transactions.some(
+					(tr) =>
+						tr.docChanged && !tr.isUserEvent("input.toolbar") && !tr.isUserEvent("input.journal"),
+				);
+				if (typed) {
 					controller.notifyTyping(view);
 				}
 				if (

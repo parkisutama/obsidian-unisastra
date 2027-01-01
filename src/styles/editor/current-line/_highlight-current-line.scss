@@ -4,7 +4,7 @@
 // Modifications Copyright (C) 2025-2026 Parkis Utama
 
 @mixin unisastra-current-line-highlight-theme-style($theme, $style) {
-	&.unisastra-highlight-current-line {
+	& :is(body.unisastra-highlight-current-line .cm-editor:not(.unisastra-local-mode), .cm-editor.unisastra-highlight-current-line) {
 		.unisastra-current-line {
 			@if $theme == "light" {
 				mix-blend-mode: multiply;

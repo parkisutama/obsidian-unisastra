@@ -15,7 +15,7 @@ vi.mock("obsidian", () => ({
 
 import { FeatureToggle } from "@/capabilities/base/feature-toggle";
 import { ToolbarController } from "@/capabilities/features/toolbar/controller";
-import WritingModeActive from "@/capabilities/features/writing-modes/active-mode";
+
 import { DEFAULT_SETTINGS } from "@/capabilities/settings";
 import createUnisastraViewPlugin from "@/cm6/plugin";
 import { createLivePreviewPlugin } from "@/gfm-anchor/live-preview";
@@ -95,6 +95,7 @@ it("releases all editor observers and queued startup frames across 50 cycles", (
 	settings.general.isPluginActivated = false;
 	const tm = {
 		settings,
+		writingModeContext: { capture: () => null, attach: () => () => {} },
 		perWindowProps: {
 			allBodyClasses: [],
 			persistentBodyClasses: [],
@@ -106,7 +107,7 @@ it("releases all editor observers and queued startup frames across 50 cycles", (
 		getRestoreCursorPositionFeature: vi.fn(),
 	};
 	const view = {
-		dom: { ownerDocument: env.doc },
+		dom: { ownerDocument: env.doc, querySelector: () => null },
 		state: EditorState.create(),
 		dispatch: vi.fn(),
 	};
@@ -122,19 +123,82 @@ it("releases all editor observers and queued startup frames across 50 cycles", (
 	expect(view.dispatch).not.toHaveBeenCalled();
 });
 
+it("WM-01 keeps window classes while any editor in the window uses them", () => {
+	class Observer {
+		observe = vi.fn();
+		disconnect = vi.fn();
+	}
+	vi.stubGlobal("MutationObserver", Observer);
+	vi.stubGlobal("ResizeObserver", Observer);
+	const env = host();
+	const other = host();
+	vi.stubGlobal("window", env.win);
+	const optedOut = new Set(["b.md"]);
+	const cm = (doc: unknown) => ({
+		dom: { ownerDocument: doc, querySelector: () => null, parentElement: null },
+		scrollDOM: { querySelector: () => null },
+		state: EditorState.create(),
+		dispatch: vi.fn(),
+	});
+	const a = { cm: cm(env.doc), file: { path: "a.md" } };
+	const b = { cm: cm(env.doc), file: { path: "b.md" } };
+	const popout = { cm: cm(other.doc), file: { path: "c.md" } };
+	let targets = [a, b, popout];
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	settings.general.isPluginActivated = true;
+	const tm = {
+		settings,
+		writingModeContext: {
+			attach: () => () => {},
+			capture: (view: unknown) => targets.find((target) => target.cm === view) ?? null,
+			targets: () => targets,
+		},
+		perWindowProps: {
+			allBodyClasses: [],
+			persistentBodyClasses: [],
+			bodyClasses: ["dim"],
+			cssVariables: {},
+			bodyAttrs: {},
+		},
+		plugin: {
+			app: {
+				metadataCache: {
+					getFileCache: ({ path }: { path: string }) =>
+						optedOut.has(path) ? { frontmatter: { unisastra: false } } : {},
+				},
+			},
+		},
+	};
+	const plugin = createUnisastraViewPlugin(tm as never);
+	const { addClasses } = env.doc.body;
+	const load = () => {
+		addClasses.mockClear();
+		instantiate(plugin, b.cm).destroy();
+		return addClasses.mock.calls.some(([classes]) => classes === tm.perWindowProps.bodyClasses);
+	};
+	expect(load()).toBe(true);
+	targets = [b, popout];
+	expect(load()).toBe(false);
+	targets = [a, b];
+	settings.general.isPluginActivated = false;
+	expect(load()).toBe(false);
+});
+
 it("does no disabled toolbar rendering and keeps elapsed time when timer displays are hidden", () => {
 	const env = host();
 	const settings = structuredClone(DEFAULT_SETTINGS);
 	const controller = new ToolbarController({
 		settings,
+		writingModeContext: { capture: () => null },
 		plugin: { app: { workspace: { containerEl: { ownerDocument: env.doc } } } },
 	} as never);
 	const view = { dom: { ownerDocument: env.doc }, hasFocus: true };
+	controller.attach(view as never);
 	for (let index = 0; index < 100; index++) {
 		controller.changed(view as never);
 	}
 	expect(env.win.requestAnimationFrame).not.toHaveBeenCalled();
-	settings.toolbar.enabled = true;
+	settings.toolbar.selectionEnabled = true;
 	settings.toolbar.timers.sessionVisible = false;
 	settings.toolbar.timers.fileVisible = false;
 	controller.refresh();
@@ -145,7 +209,7 @@ it("does no disabled toolbar rendering and keeps elapsed time when timer display
 	controller.refresh();
 	expect(env.win.setInterval).toHaveBeenCalledTimes(1);
 	expect(env.frames.size).toBe(1);
-	settings.toolbar.enabled = false;
+	settings.toolbar.selectionEnabled = false;
 	controller.refresh();
 	expect(env.frames.size).toBe(0);
 	expect(env.win.clearInterval).toHaveBeenCalledTimes(1);
@@ -209,7 +273,7 @@ it("GFM skips selection-only scans, coalesces invalidations and cleans up", () =
 	expect(events.offref).toHaveBeenCalledTimes(3);
 });
 
-it("preset state application does not persist intermediate values; standalone toggle still saves", async () => {
+it("standalone toggle saves each change", async () => {
 	class Toggle extends FeatureToggle {
 		readonly settingKey = "maxChars.isWarnLongLineEnabled" as const;
 		protected settingTitle = "test";
@@ -226,12 +290,8 @@ it("preset state application does not persist intermediate values; standalone to
 	};
 	const toggle = new Toggle(tm as never);
 	tm.features.maxChar[toggle.settingKey] = toggle;
-	const preset = new WritingModeActive(tm as never);
-	preset.applyMode("editing");
-	preset.applyMode("editing");
+	toggle.toggle(true);
 	expect(toggle.enable).toHaveBeenCalledTimes(1);
-	expect(tm.saveSettings).not.toHaveBeenCalled();
-	await tm.saveSettings();
 	expect(tm.saveSettings).toHaveBeenCalledTimes(1);
 	toggle.toggle(false);
 	expect(tm.saveSettings).toHaveBeenCalledTimes(2);
