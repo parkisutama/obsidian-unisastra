@@ -33,6 +33,14 @@ Otherwise do the authorized work. Advance when evidence supports it. Do not run 
 | 12 Operate | Selidiki laporan setelah rilis | [systematic-debugging](../superpowers/systematic-debugging/SKILL.md) | Host version, reproduction, impact and recovery |
 | 13 Learn | Evaluasi hasil rilis dan tindak lanjut | [Learning review](references/gates.md#learning) | Compare actual outcome with expected outcome. Return to 2 or 1T |
 
+## Plan location
+
+Before using a planning skill, resolve the path from the plugin root. Update the same file on resume.
+Use `docs/specs/<slug>/plan.md` for new work. The shared quality initiative uses `docs/specs/quality-roadmap/plan.md` in every plugin.
+This project convention overrides dated skill defaults. Move legacy plans as regular files, without symlinks, redirects or duplicate copies.
+Use `git rev-parse --show-toplevel` for the current worktree. Before creating a plan, inspect `git worktree list` and the task branch for an existing draft.
+A new worktree starts from a commit. If a plan exists only as local changes elsewhere, coordinate with its writer before transferring it. Never overwrite concurrent edits.
+
 ## Technical route and overrides
 
 - Enter 1T for tooling, maintenance or defects with settled product intent.

@@ -32,7 +32,7 @@ These prompts guide the agent. They install no shell hook and grant no additiona
 | Write portable Markdown for several renderers | [Markdown writing portability](markdown-writing-portability/SKILL.md) |
 | Keep a code change small and complete | [Ponytail](ponytail/ponytail/SKILL.md) |
 | Define behavior and acceptance criteria | [Spec-driven development](agent-skills/spec-driven-development/SKILL.md) |
-| Plan tasks or split a larger change | [Planning and task breakdown](agent-skills/planning-and-task-breakdown/SKILL.md) |
+| Plan tasks or split a larger change | [Plan location](univeritas-route/SKILL.md#plan-location) then [writing-plans](superpowers/writing-plans/SKILL.md) |
 | Implement a testable vertical slice | [Incremental implementation](agent-skills/incremental-implementation/SKILL.md) |
 | Resume work or reduce context size | [Context engineering](agent-skills/context-engineering/SKILL.md) |
 | Diagnose a bug or failed check | [Systematic debugging](superpowers/systematic-debugging/SKILL.md), [Debugging and error recovery](agent-skills/debugging-and-error-recovery/SKILL.md) |
