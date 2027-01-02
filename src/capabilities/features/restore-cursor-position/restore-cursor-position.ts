@@ -10,6 +10,14 @@ import type { EditorView } from "@codemirror/view";
 import type { TAbstractFile, TFile } from "obsidian";
 import { FeatureToggle } from "@/capabilities/base/feature-toggle";
 
+/** Plain data: a SelectionRange loses its anchor and head getters when settings are cloned. */
+interface CursorPosition {
+	anchor: number;
+	head: number;
+}
+/** What 0.0.1 to 0.0.3 wrote instead. */
+type StoredPosition = CursorPosition | { from: number; to: number };
+
 type ObsidianEventHandler = (...data: unknown[]) => unknown;
 
 function clampCursorPosition(position: number, docLength: number): number {
@@ -27,11 +35,11 @@ export default class RestoreCursorPosition extends FeatureToggle {
 	protected settingTitle = "Restore cursor position";
 	protected settingDesc = "Restore the last cursor position when opening files";
 
-	get state(): Record<string, SelectionRange> {
-		return this.tm.settings.restoreCursorPosition.cursorPositions as Record<string, SelectionRange>;
+	get state(): Record<string, StoredPosition> {
+		return this.tm.settings.restoreCursorPosition.cursorPositions as Record<string, StoredPosition>;
 	}
 
-	set state(value: Record<string, SelectionRange>) {
+	set state(value: Record<string, StoredPosition>) {
 		this.tm.settings.restoreCursorPosition.cursorPositions = value;
 	}
 
@@ -59,7 +67,7 @@ export default class RestoreCursorPosition extends FeatureToggle {
 		this.enabled = true;
 		super.enable();
 
-		this.tm.plugin.registerEvent(this.tm.plugin.app.workspace.on("quit", this.saveState));
+		this.tm.plugin.registerEvent(this.tm.plugin.app.workspace.on("quit", this.persistState));
 
 		this.tm.plugin.registerEvent(this.tm.plugin.app.vault.on("rename", this.onRenameFile));
 
@@ -74,17 +82,18 @@ export default class RestoreCursorPosition extends FeatureToggle {
 			win.cancelAnimationFrame(frame);
 		}
 		this.frames.clear();
-		this.saveState().catch((error: unknown) => {
-			console.error("Failed to save cursor positions:", error);
-		});
-		this.tm.plugin.app.workspace.off("quit", this.saveState);
+		this.persistState();
+		this.tm.plugin.app.workspace.off("quit", this.persistState);
 		this.tm.plugin.app.vault.off("rename", this.onRenameFile as ObsidianEventHandler);
 		this.tm.plugin.app.vault.off("delete", this.onDeleteFile as ObsidianEventHandler);
 		this.tm.plugin.app.workspace.off("file-open", this.onFileOpen as ObsidianEventHandler);
 	}
 
-	saveState = async (): Promise<void> => {
-		await this.tm.saveSettings();
+	/** Not awaited, so typing and note switches never wait for the disk. */
+	readonly persistState = (): void => {
+		this.tm.saveSettings().catch((error: unknown) => {
+			console.error("Failed to save cursor positions:", error);
+		});
 	};
 
 	private readonly onRenameFile = (file: TAbstractFile, oldPath: string): void => {
@@ -111,16 +120,15 @@ export default class RestoreCursorPosition extends FeatureToggle {
 		if (!fileName) {
 			return;
 		}
-		this.state[fileName] = st;
+		this.state[fileName] = { anchor: st.anchor, head: st.head };
 	}
 
-	createClampedSelection(savedState: SelectionRange, docLength: number) {
-		return EditorSelection.create([
-			EditorSelection.range(
-				clampCursorPosition(savedState.anchor, docLength),
-				clampCursorPosition(savedState.head, docLength),
-			),
-		]);
+	createClampedSelection(saved: StoredPosition, docLength: number) {
+		const [anchor, head] = "anchor" in saved ? [saved.anchor, saved.head] : [saved.from, saved.to];
+		return EditorSelection.single(
+			clampCursorPosition(anchor, docLength),
+			clampCursorPosition(head, docLength),
+		);
 	}
 
 	private readonly onFileOpen = (file: TFile | null): void => {

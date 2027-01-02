@@ -681,7 +681,7 @@ class UnisastraCM6Plugin {
 		const rcp = this.tm.getRestoreCursorPositionFeature();
 
 		// Persite the previous state everytime a new file is opened
-		rcp.saveState(); // NOTE: async function is intentionally not awaited
+		rcp.persistState();
 
 		const fileName = rcp.getFilePathForEditorView(view);
 
