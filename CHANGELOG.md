@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.4](https://github.com/parkisutama/obsidian-unisastra/compare/0.0.3...0.0.4) (2027-01-02)
+
+
+### Bug fixes
+
+* protect settings and report failed saves ([#53](https://github.com/parkisutama/obsidian-unisastra/issues/53)) ([0ea1f80](https://github.com/parkisutama/obsidian-unisastra/commit/0ea1f806091f4065b57cdf9c12c5ce3794a7d9c7))
+
 ## [0.0.3](https://github.com/parkisutama/obsidian-unisastra/compare/0.0.2...0.0.3) (2027-01-01)
 
 
