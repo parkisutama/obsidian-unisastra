@@ -10,14 +10,20 @@ export default class OutlinerSidebar extends FeatureToggle {
 	protected settingDesc =
 		"Show a sidebar panel with heading and list item hierarchy for quick navigation.";
 
+	private enabled = false;
+
 	override enable() {
+		this.enabled = true;
 		super.enable();
 		this.tm.plugin.app.workspace.onLayoutReady(() => {
-			this.activateView();
+			if (this.enabled) {
+				this.activateView();
+			}
 		});
 	}
 
 	override disable() {
+		this.enabled = false;
 		super.disable();
 		this.tm.plugin.app.workspace.detachLeavesOfType(OUTLINE_VIEW_TYPE);
 	}
@@ -25,10 +31,12 @@ export default class OutlinerSidebar extends FeatureToggle {
 	private activateView() {
 		const workspace = this.tm.plugin.app.workspace;
 		if (workspace.getLeavesOfType(OUTLINE_VIEW_TYPE).length === 0) {
-			workspace.getRightLeaf(false)?.setViewState({
-				type: OUTLINE_VIEW_TYPE,
-				active: true,
-			});
+			workspace
+				.getRightLeaf(false)
+				?.setViewState({ type: OUTLINE_VIEW_TYPE, active: true })
+				.catch((error: unknown) => {
+					console.error("Unisastra: opening the outline panel failed.", error);
+				});
 		}
 	}
 }
