@@ -15,10 +15,11 @@ import { renderCalloutDiscovery } from "./callout-discovery";
 import { bindCalloutExpansion } from "./callout-expansion";
 import { renderCalloutStyleEditor } from "./callout-style-editor";
 
-function saveAndRerender(tm: UnisastraCore, rerender: () => void): void {
+export function saveAndRerender(tm: UnisastraCore, rerender: () => void): void {
 	tm.saveSettings()
 		.catch((error) => {
 			console.error("Failed to save settings:", error);
+			new Notice("Could not save callout settings. Try again.");
 		})
 		.finally(rerender);
 }
@@ -119,7 +120,8 @@ export function renderCalloutManager(
 				.setIcon("save")
 				.setTooltip("Save style")
 				.onClick(() => {
-					styleEditor.save();
+					// Reports its own failures in the panel and never rejects.
+					void styleEditor.save();
 				}),
 		);
 		if (entry.source === "custom") {

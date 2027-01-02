@@ -6,50 +6,7 @@ import { DEFAULT_SETTINGS } from "@/capabilities/settings";
 import { OutlineView } from "@/components/outline-view";
 import { createLivePreviewPlugin } from "@/gfm-anchor/live-preview";
 import { deferRendering, pending, renderCount } from "./performance-obsidian";
-
-interface ElementOptions {
-	attr?: Record<string, string>;
-	cls?: string;
-	text?: string;
-}
-function create(this: HTMLElement, tag: string, options: ElementOptions = {}) {
-	const element = this.ownerDocument.createElement(tag);
-	element.className = options.cls ?? "";
-	element.textContent = options.text ?? "";
-	for (const [name, value] of Object.entries(options.attr ?? {})) {
-		element.setAttribute(name, value);
-	}
-	this.appendChild(element);
-	return element;
-}
-Object.defineProperties(HTMLElement.prototype, {
-	createEl: { value: create },
-	createDiv: {
-		value(this: HTMLElement, options: ElementOptions = {}) {
-			return create.call(this, "div", options);
-		},
-	},
-	empty: {
-		value(this: HTMLElement) {
-			this.replaceChildren();
-		},
-	},
-	setText: {
-		value(this: HTMLElement, value: string) {
-			this.textContent = value;
-		},
-	},
-	addClass: {
-		value(this: HTMLElement, value: string) {
-			this.classList.add(value);
-		},
-	},
-	removeClass: {
-		value(this: HTMLElement, value: string) {
-			this.classList.remove(value);
-		},
-	},
-});
+import "./obsidian-dom";
 
 async function runPerformanceRegression() {
 	const failures: string[] = [];

@@ -168,7 +168,7 @@ Command mengirim jendela editor. Panel Outline mengirim jendelanya sendiri, kare
 **File:** `src/components/callout-manager.ts`, buat `tests/callout-save.test.ts`.
 Tambahkan `happy-dom` 21.0.4 ke `package.json` dan lockfile (lihat Keputusan 1).
 
-**Antarmuka:** ekspor `saveAndRerender(tm: UnisastraCore, rerender: () => void): Promise<void>`.
+**Antarmuka:** ekspor `saveAndRerender(tm: UnisastraCore, rerender: () => void): void`.
 
 - Tulis test dengan `// @vitest-environment happy-dom`:
   - simpan style gagal: `entry.styling` kembali ke nilai lama, input tetap berisi draft, status `Unable to save style. Try again.`
