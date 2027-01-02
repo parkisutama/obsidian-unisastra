@@ -54,7 +54,6 @@ export function openDurationModal(
 
 		const form = element("form", "", `${ID}-form`);
 		const end = field("end", "End");
-		// eslint-disable-next-line obsidianmd/ui/sentence-case -- a 24-hour format code, not prose
 		end.input.setAttribute("placeholder", "HH:mm");
 		const nextDay = element("span", "next day", `${ID}-note`);
 		nextDay.setAttribute("id", `${ID}-next-day`);
@@ -175,7 +174,7 @@ export function openDurationModal(
 		for (const length of QUICK_MINUTES) {
 			choice(`${length} min`, () => state.choose(length));
 		}
-		choice("Now", state.chooseNow);
+		choice("Now", () => state.chooseNow());
 
 		// A held key must not confirm the next day by itself, on the buttons either.
 		form.addEventListener("keydown", (event) => {

@@ -8,7 +8,7 @@ export function normalizeFoldState(value: unknown): Record<string, Record<string
 		return {};
 	}
 	return Object.fromEntries(
-		Object.entries(value).flatMap(([path, snapshot]) => {
+		Object.entries(value).flatMap(([path, snapshot]: [string, unknown]) => {
 			if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
 				return [];
 			}

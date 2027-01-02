@@ -35,7 +35,7 @@ export abstract class FeatureToggle extends Feature {
 				.setDesc(this.settingDesc)
 				.setClass("unisastra-setting")
 				.addToggle((toggle) =>
-					toggle.setValue(this.getSettingValue() as boolean).onChange((newValue) => {
+					toggle.setValue(this.getSettingValue()).onChange((newValue) => {
 						this.toggle(newValue);
 					}),
 				)

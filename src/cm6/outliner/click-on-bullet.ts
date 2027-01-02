@@ -29,15 +29,12 @@ function isBulletPoint(e: HTMLElement): boolean {
 export function createClickOnBulletHandler(onBulletClick: (view: EditorView, pos: number) => void) {
 	return EditorView.domEventHandlers({
 		click: (e: MouseEvent, view: EditorView) => {
-			if (!(e.target instanceof HTMLElement)) {
-				return;
-			}
-			const target = e.target;
-			if (!isBulletPoint(target)) {
+			const target = e.target as Node;
+			if (!(target.instanceOf(HTMLElement) && isBulletPoint(target))) {
 				return;
 			}
 
-			const pos = view.posAtDOM(e.target);
+			const pos = view.posAtDOM(target);
 			const line = view.state.doc.lineAt(pos);
 
 			// Move cursor to line end before zooming

@@ -14,7 +14,7 @@ export default class UnisastraPlugin extends Plugin {
 		super(app, manifest);
 		this.tm = new UnisastraCore(
 			this,
-			async () => await this.loadData(),
+			async () => (await this.loadData()) as Partial<UnisastraSettings> | null,
 			async (settings: UnisastraSettings) => await this.saveData(settings),
 		);
 	}

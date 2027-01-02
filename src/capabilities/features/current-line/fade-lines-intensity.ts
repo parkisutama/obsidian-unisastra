@@ -18,7 +18,6 @@ export default class FadeLinesIntensity extends Feature {
 				.addSlider((slider) =>
 					slider
 						.setLimits(0, 100, 5)
-						.setDynamicTooltip()
 						.setValue((this.getSettingValue() as number) * 100)
 						.onChange((newValue) => {
 							this.changeFadeLinesIntensity(newValue / 100);

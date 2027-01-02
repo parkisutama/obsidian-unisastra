@@ -102,7 +102,6 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 
 	private renderOverview(container: HTMLElement): void {
 		// The maintainer explicitly requested General as the compatibility grouping.
-		// eslint-disable-next-line obsidianmd/settings-tab/no-problematic-settings-headings
 		new Setting(container).setName("General").setHeading();
 		const generalPanel = container.createDiv({
 			cls: "unisastra-settings-panel unisastra-settings-general",

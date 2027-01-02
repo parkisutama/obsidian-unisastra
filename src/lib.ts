@@ -76,7 +76,7 @@ function externalDailySources(app: Plugin["app"]): ExternalDailySources {
 
 export default class UnisastraCore {
 	readonly plugin: Plugin;
-	private readonly loadData: () => Promise<UnisastraSettings>;
+	private readonly loadData: () => Promise<Partial<UnisastraSettings> | null>;
 	private readonly settingsWriter: PluginSettingsWriter;
 	readonly foldPersistence: FoldPersistenceCoordinator;
 	readonly writingModes: WritingModeSessions;
@@ -104,7 +104,7 @@ export default class UnisastraCore {
 
 	constructor(
 		plugin: Plugin,
-		loadData: () => Promise<UnisastraSettings>,
+		loadData: () => Promise<Partial<UnisastraSettings> | null>,
 		saveData: (settings: UnisastraSettings) => Promise<void>,
 	) {
 		this.plugin = plugin;

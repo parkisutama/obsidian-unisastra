@@ -67,7 +67,7 @@ sudah ditutup atau digantikan di register. Tidak ada pekerjaan baru untuk ID ter
 | QR-N2 | `copy-block-link.ts` dan `copy-block-embed.ts` menyisipkan block ID sebelum memeriksa file | Catatan dapat berubah walau tidak ada yang disalin |
 | QR-N3 | `outline-view.ts` `onClose` membatalkan timer simpan collapse 200 ms | Collapse terakhir hilang jika panel segera ditutup |
 | QR-N4 | `callout-manager.ts` `saveAndRerender` hanya menulis kegagalan ke console | UI tampak tersimpan padahal tidak |
-| QR-N5 | `click-on-bullet.ts:32` memakai `instanceof HTMLElement`. Pola serupa ada di `gfm-anchor/live-preview.ts:139`, `gfm-anchor/navigation.ts:21,39` dan `outline-view.ts:503` | Klik di popout dapat diabaikan. Belum diuji native |
+| QR-N5 | `click-on-bullet.ts:32` memakai `instanceof HTMLElement`. Pola serupa ada di `gfm-anchor/live-preview.ts:139`, `gfm-anchor/navigation.ts:21,39` dan `outline-view.ts:503` | Bukan defect di Obsidian 1.16.3: host membuat `instanceof` bekerja lintas jendela, dan klik bullet di popout lulus native. Belum diuji di 1.14.4 |
 | QR-N6 | `obsidian@1.14.4` mendeklarasikan peer state 6.7.6 dan view 6.43.13. Override menahan 6.5.0 dan 6.38.6, sehingga `peers check` tetap bersih | Q6 tidak memerlukan kenaikan API atau minimum app |
 | QR-N7 | DEC-03 menyatakan plugin tidak membuat file. `open-today.ts:146` kini memanggil `vault.create` | Catatan usang. `daily-path.ts` sudah menolak `.` dan `..` |
 | QR-N8 | Perintah `pnpm dlx electron scripts/fold-regression.cjs` di checklist langsung masuk cabang Electron yang membutuhkan `argv[2]` | Perintah diperkirakan gagal, lihat T09 |
@@ -107,7 +107,7 @@ Tidak ada refactor dalam plan ini. Tes di T04 dan T07 perlu tersedia dahulu seba
 | --- | --- | --- |
 | A | T01 (branch `codex/univeritas-standard`) | `chore: adopt Univeritas tooling, quality gates and shared skills` |
 | B | T02–T05 | `fix: report failed saves and clipboard writes` |
-| C | T06 | `fix: handle popout clicks and clear stale lint exceptions` |
+| C | T06 | `refactor: clear the remaining Obsidian lint findings` |
 | D | T07 | `test: cover editor lifecycle and raise coverage floors` |
 | E | T08 | `chore: align CodeMirror with the Obsidian 1.14.4 peers` |
 | F | T11, setelah spec disetujui | `fix: keep settings synced from another device` |
@@ -123,7 +123,7 @@ T02 mendahului T08 sesuai handoff roadmap.
 | T03 | Gagal simpan callout terlihat | T02, Keputusan 1 | Tes, peers check, audit |
 | T04 | Panel Outline aman saat gagal atau ditutup | T03 | Tes lifecycle |
 | T05 | Simpanan kursor tahan gagal | T04 | Tes urutan tulis |
-| T06 | Sisa lint selesai dan popout dikenali | T05 | Laporan preset sebelum dan sesudah |
+| T06 | Sisa lint selesai | T05 | Laporan preset sebelum dan sesudah |
 | T07 | Jalur editor berisiko teruji | T06 | Dua hasil coverage dan CI |
 | T08 | Pin CodeMirror sesuai peer | T07 | Gate lokal, lalu native S3–S7 |
 | T09 | Bukti native per revisi | T08, akses perangkat | SHA, host, platform, hasil per langkah |
@@ -209,11 +209,11 @@ buat `tests/outline-view-lifecycle.test.ts` (happy-dom).
 
 ### QR-T06: Selesaikan sisa preset lint (Q3b, masukan Q2, QR-N5)
 
-**File:** lokasi dalam laporan preset, `click-on-bullet.ts`, `gfm-anchor/live-preview.ts`,
-`gfm-anchor/navigation.ts`, `outline-view.ts`, dan test popout `tests/popout-clicks.test.ts`.
+**File:** lokasi dalam laporan preset, `click-on-bullet.ts`,
+dan `outline-view.ts`.
 
 - Simpan laporan "sebelum" memakai skrip di bagian Lint evidence roadmap.
-- Tulis test yang gagal: elemen dari realm jendela lain tetap dikenali pada kelima lokasi QR-N5. Ganti pemeriksaannya dengan `instanceOf`.
+- Pakai `instanceOf` di `click-on-bullet.ts`, satu-satunya lokasi yang ditandai lint. Empat lokasi lain tidak diubah karena QR-N5 tidak terbukti.
 - Hapus 3 directive usang. Pertahankan komentar keputusan maintainer tentang judul General.
 - Hapus 16 assertion tidak perlu. Persempit 8 nilai unsafe dengan tipe atau validasi, bukan assertion baru.
 - Periksa 3 unbound method. `EditorView.dispatch` sudah di-bind di constructor CodeMirror, jadi perubahannya hanya untuk kejelasan.

@@ -10,7 +10,7 @@ keputusan diajukan. Izin mencakup commit lokal dan uji native di `univault`. Pus
 | QR-T03 | blocked: QA native | `callout-save.test.ts`: simpan gagal mempertahankan draft, simpan ulang berhasil, kegagalan daftar callout memberi satu notice. `happy-dom` 21.0.4 ditambahkan; peers check dan audit high bersih. |
 | QR-T04 | blocked: QA native | `outline-view-lifecycle.test.ts`: build gagal lalu pulih, tutup saat render, collapse tersimpan saat panel ditutup atau catatan berganti, aktivasi gagal atau dibatalkan. |
 | QR-T05 | blocked: QA native | `restore-cursor-position.test.ts`: urutan tulis, pulih setelah tulis gagal, batas dokumen, bolak-balik simpan `{anchor, head}` dan entri lama (QR-N13). |
-| QR-T06 | pending | — |
+| QR-T06 | blocked: QA native slider | Preset penuh di luar `obsidianmd/*`: 40 error dan 7 peringatan menjadi 0 dan 1. ESLint gate: 6 peringatan menjadi 2. Ketiga sisanya menunggu migrasi settings deklaratif (Keputusan 2). |
 | QR-T07 | pending | — |
 | QR-T08 | pending | — |
 | QR-T09 | pending | — |

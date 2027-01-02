@@ -35,7 +35,6 @@ export const openStartTimeModal: StartPrompt = (app, { now }) =>
 		input.setAttribute("id", ID);
 		input.setAttribute("inputmode", "numeric");
 		input.setAttribute("autocomplete", "off");
-		// eslint-disable-next-line obsidianmd/ui/sentence-case -- a 24-hour format code, not prose
 		input.setAttribute("placeholder", "HH:mm");
 		const control = element("div", "", "unisastra-duration-control");
 		control.append(input);

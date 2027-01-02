@@ -1121,7 +1121,7 @@ export class OutlineView extends ItemView {
 		const { cm } = editorContext;
 		const line = cm.state.doc.lineAt(pos);
 		cm.dispatch({ selection: { anchor: line.from } });
-		if (!operation({ state: cm.state, dispatch: cm.dispatch })) {
+		if (!operation(cm)) {
 			new Notice("This action only works on list items.");
 			return;
 		}

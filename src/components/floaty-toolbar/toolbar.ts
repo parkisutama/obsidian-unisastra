@@ -244,7 +244,7 @@ export const createFloatyToolbarSurface: SurfaceFactory = (host) => {
 				End: rows.length - 1,
 			};
 			if (Object.hasOwn(moves, event.key)) {
-				rows[moves[event.key] as number]?.focus();
+				rows[moves[event.key]]?.focus();
 			} else if (event.key === "Enter" || event.key === " ") {
 				rows[index]?.click();
 			} else if (event.key === "Escape" || event.key === "Tab") {

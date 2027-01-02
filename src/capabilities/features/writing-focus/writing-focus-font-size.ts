@@ -18,8 +18,7 @@ export default class WritingFocusFontSize extends Feature {
 				.addSlider((slider) =>
 					slider
 						.setLimits(0, 36, 1)
-						.setDynamicTooltip()
-						.setValue(this.getSettingValue() as number)
+						.setValue(this.getSettingValue())
 						.onChange((newValue) => {
 							this.changeFontSize(newValue);
 						}),

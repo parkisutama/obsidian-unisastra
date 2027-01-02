@@ -18,7 +18,6 @@ export default class DimmedOpacity extends Feature {
 				.addSlider((slider) =>
 					slider
 						.setLimits(0, 100, 5)
-						.setDynamicTooltip()
 						.setValue((this.getSettingValue() as number) * 100)
 						.onChange((newValue) => {
 							this.changeDimmedOpacity(newValue / 100);

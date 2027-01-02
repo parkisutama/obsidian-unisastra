@@ -8,12 +8,12 @@ import type { DailySource } from "./resolve";
 function profileFolder(
 	settings: Record<string, unknown>,
 ): { ok: true; folder: string } | { ok: false; reason: string } {
-	const profiles = settings.vaultProfiles;
+	const profiles: unknown = settings.vaultProfiles;
 	if (!Array.isArray(profiles) || profiles.length === 0) {
 		return { ok: false, reason: "Notebook Navigator has no vault profiles" };
 	}
 	const activeId = settings.vaultProfile;
-	const selected =
+	const selected: unknown =
 		profiles.find((profile) => isRecord(profile) && profile.id === activeId) ?? profiles[0];
 	if (!isRecord(selected)) {
 		return { ok: false, reason: "Notebook Navigator vault profile cannot be read" };

@@ -33,7 +33,7 @@ export default abstract class CurrentLineHighlightColor extends Feature {
 				.setClass("unisastra-setting")
 				.addColorPicker((colorPicker) =>
 					colorPicker.setValue(color).onChange((newColor) => {
-						const currentOpacity = this.parseColor(this.getSettingValue() as string).opacity;
+						const currentOpacity = this.parseColor(this.getSettingValue()).opacity;
 						this.changeCurrentLineHighlightColor(newColor, currentOpacity);
 					}),
 				)
@@ -41,9 +41,8 @@ export default abstract class CurrentLineHighlightColor extends Feature {
 					slider
 						.setLimits(0, 1, 0.01)
 						.setValue(opacity)
-						.setDynamicTooltip()
 						.onChange((newOpacity) => {
-							const currentColor = this.parseColor(this.getSettingValue() as string).color;
+							const currentColor = this.parseColor(this.getSettingValue()).color;
 							this.changeCurrentLineHighlightColor(currentColor, newOpacity);
 						}),
 				),

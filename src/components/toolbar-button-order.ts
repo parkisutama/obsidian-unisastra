@@ -20,7 +20,7 @@ export function moveToolbarItem<T>(order: T[], index: number, delta: number): vo
 		return;
 	}
 	const [item] = order.splice(index, 1);
-	order.splice(targetIndex, 0, item as T);
+	order.splice(targetIndex, 0, item);
 }
 
 /** Actions that can still be added: every formatting item, plus optional ones that work right now. */
