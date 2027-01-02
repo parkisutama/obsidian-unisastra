@@ -1,7 +1,8 @@
 # Task quality roadmap
 
 [Plan dan acceptance](plan.md). Maintainer meminta plan dilanjutkan pada 2 Januari 2027, setelah empat rekomendasi
-keputusan diajukan. Izin mencakup commit lokal dan uji native di `univault`. Push, PR, merge dan rilis tidak termasuk.
+keputusan diajukan. Izin mencakup commit lokal dan uji native di `univault`. Pada hari yang sama maintainer mengizinkan merge ke `main`
+dan push. Rilis tidak termasuk.
 
 | ID | Status | Bukti |
 | --- | --- | --- |
@@ -15,7 +16,7 @@ keputusan diajukan. Izin mencakup commit lokal dan uji native di `univault`. Pus
 | QR-T08 | blocked: 1.14.4, IME, mobile dan hosted CI | CodeMirror state 6.7.6 dan view 6.43.13; `obsidian` dan `minAppVersion` tetap. Lockfile hanya berubah pada kedua paket. Typecheck, 1.468 tes, build, artefak, peers, audit high dan conformance lulus; ambang coverage terpenuhi. Pada 1.16.3, S3 sampai S7 lulus di desktop; mengetik dengan typewriter juga lulus di popout. |
 | QR-T09 | blocked: 1.14.4, mobile dan langkah tersisa | Lihat [hasil native](#hasil-native). |
 | QR-T10 | blocked: izin PR Univeritas | Usulan tercatat di laporan progres Unisastra. |
-| QR-T11 | blocked: persetujuan spec | [Draf spec](../settings-safety/spec.md). |
+| QR-T11 | passed | [Spec](../settings-safety/spec.md) disetujui. `settings-safety.test.ts`: instalasi baru, migrasi, berkas rusak, cadangan lain, cadangan gagal, perubahan luar dan simpanan antre. Native lulus pada 1.16.3: cadangan sama persis, nilai dari disk diterapkan tanpa restart dan bertahan setelah simpanan kursor. |
 
 ## Hasil native
 
@@ -35,7 +36,7 @@ Diuji 2 Januari 2027 di `univault`, Obsidian 1.16.3, Linux desktop. S3 sampai S7
 | S9 | Belum lulus: `pnpm run deploy` tidak menyalin `licenses/`. Build menghasilkan delapan berkas, checklist menyebut enam. |
 | S10 | Lulus: posisi lama terbawa dan berkas rusak diabaikan, dengan satu galat di konsol. |
 | S11, S12 | Belum diuji. |
-| `data.json` rusak | Gagal: isi lama ditimpa nilai bawaan (QR-N15). |
+| `data.json` rusak | Gagal pada `257cc0e`: isi lama ditimpa nilai bawaan (QR-N15). Lulus setelah QR-T11. |
 
 Skrip Electron 45.8.3: editor 155, sidebar 31, performa 13 dan fold 28 pemeriksaan lulus. Outline lulus 440 pemeriksaan,
 tetapi prosesnya keluar dengan kode 1 karena `UnknownVizError`. Penyebabnya belum dipastikan, jadi skrip itu belum dihitung lulus.

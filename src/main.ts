@@ -24,6 +24,11 @@ export default class UnisastraPlugin extends Plugin {
 
 		this.tm.loadSettingsTab();
 	}
+
+	override async onExternalSettingsChange() {
+		await this.tm.reloadSettings();
+	}
+
 	override onunload() {
 		this.tm.unload();
 	}

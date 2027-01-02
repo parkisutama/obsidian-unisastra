@@ -1,7 +1,7 @@
 # Keamanan settings di disk
 
-Status: draf 2 Januari 2027, menunggu persetujuan maintainer. Dasar: QR-T11, QR-N11 dan QR-N15 pada
-[plan kualitas](../quality-roadmap/plan.md). Belum ada kode yang diubah.
+Status: disetujui maintainer (G2) pada 2 Januari 2027, termasuk kedua rekomendasi di bawah. Dasar: QR-T11, QR-N11 dan QR-N15 pada
+[plan kualitas](../quality-roadmap/plan.md).
 
 ## Masalah
 
@@ -14,7 +14,8 @@ Status: draf 2 Januari 2027, menunggu persetujuan maintainer. Dasar: QR-T11, QR-
 
 1. Jika `data.json` ada tetapi tidak terbaca, salin isinya ke `data.json.bak` sebelum tulisan pertama.
    Plugin tetap aktif dengan nilai bawaan dan menampilkan satu notice yang menyebut nama cadangan.
-2. Cadangan yang sudah ada tidak ditimpa. Jika cadangan gagal dibuat, plugin tidak menulis settings pada sesi itu.
+2. Cadangan yang sudah ada tidak ditimpa. Jika cadangan gagal dibuat, atau cadangan lama berisi data lain, plugin
+   tidak menulis settings pada sesi itu dan menampilkan notice.
 3. Jika `data.json` berubah dari luar, plugin memuat settings baru dan menerapkannya ke fitur aktif tanpa restart.
 4. Simpanan yang masih antre saat perubahan datang dibuang. Settings dari disk yang dipakai.
 5. Jika isi baru dari luar tidak terbaca, settings di memori tetap dipakai dan aturan 1 dan 2 berlaku.

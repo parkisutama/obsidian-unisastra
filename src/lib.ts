@@ -66,8 +66,10 @@ import { WritingModeSessions } from "./capabilities/features/writing-modes/sessi
 import {
 	applyStartupMigrations,
 	DEFAULT_SETTINGS,
+	getSettingByPath,
 	type UnisastraSettings,
 } from "./capabilities/settings";
+import { readSettingsFile } from "./settings-file";
 import { PluginSettingsWriter } from "./settings-writer";
 
 function externalDailySources(app: Plugin["app"]): ExternalDailySources {
@@ -101,6 +103,8 @@ export default class UnisastraCore {
 	readonly toolbar: ToolbarController;
 	private readonly calloutStyles = new CalloutStyles();
 	private settingTab: UnisastraSettingTab | null = null;
+	private active = false;
+	private writesBlocked = false;
 
 	constructor(
 		plugin: Plugin,
@@ -110,7 +114,11 @@ export default class UnisastraCore {
 		this.plugin = plugin;
 		this.dailySources = externalDailySources(plugin.app);
 		this.loadData = loadData;
-		this.settingsWriter = new PluginSettingsWriter(saveData);
+		this.settingsWriter = new PluginSettingsWriter(async (settings) => {
+			if (!this.writesBlocked) {
+				await saveData(settings);
+			}
+		});
 		this.foldPersistence = new FoldPersistenceCoordinator({
 			enabled: () => foldPlatformEnabled(this) && this.settings.foldPersist.isFoldPersistEnabled,
 			state: () => this.settings.foldPersist.foldState,
@@ -219,6 +227,7 @@ export default class UnisastraCore {
 		this.toolbar.setSurfaceFactory(createFloatyToolbarSurface);
 		this.toolbar.load();
 		this.loadCalloutStyles();
+		this.active = true;
 	}
 
 	private loadCalloutStyles(): void {
@@ -331,6 +340,7 @@ export default class UnisastraCore {
 	}
 
 	unload() {
+		this.active = false;
 		// First, so an open toolbar menu cannot act on an editor that is being torn down.
 		this.toolbar.destroy();
 		(this.commands["writing-focus"] as WritingFocusCommand).dispose();
@@ -356,8 +366,40 @@ export default class UnisastraCore {
 			return;
 		}
 
-		const rawData = await this.loadData();
-		this.settings = await applyStartupMigrations(rawData ?? {}, this.plugin.app.vault, manifestDir);
+		const { vault } = this.plugin.app;
+		const stored = await readSettingsFile(this.loadData, vault.adapter, manifestDir);
+		if (stored.kind === "damaged" && !stored.safe) {
+			this.writesBlocked = true;
+		}
+		if (stored.kind !== "loaded" && this.active) {
+			return; // The settings in memory are better than defaults.
+		}
+		const data = stored.kind === "loaded" ? stored.data : {};
+		this.settings = await applyStartupMigrations(data, vault, manifestDir);
+	}
+
+	/** Adopt settings that sync or another program wrote to disk. The version on disk wins. */
+	async reloadSettings() {
+		if (!this.active) {
+			return;
+		}
+		const previous = this.settings;
+		await this.settingsWriter.replace(() => this.loadSettings());
+		if (!this.active || this.settings === previous) {
+			return;
+		}
+		for (const feature of Object.values(this.features).flatMap((group) => Object.values(group))) {
+			const before = getSettingByPath(previous, feature.settingKey);
+			if (JSON.stringify(before) !== JSON.stringify(feature.getSettingValue())) {
+				feature.load();
+			}
+		}
+		syncToolbarCompatibility(this.settings.toolbar);
+		this.foldPersistence.refresh();
+		this.getSidebarResizeFeature().refresh();
+		this.applySettings();
+		this.refreshOutlineViews();
+		this.settingTab?.refreshIfVisible();
 	}
 
 	async saveSettings() {
@@ -365,6 +407,10 @@ export default class UnisastraCore {
 		this.foldPersistence.refresh();
 		this.getSidebarResizeFeature().refresh();
 		await this.settingsWriter.save(this.settings);
+		this.applySettings();
+	}
+
+	private applySettings() {
 		if (this.calloutStyles.update(this.settings.callouts.entries)) {
 			this.plugin.app.workspace.trigger("css-change");
 		}

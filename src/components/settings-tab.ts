@@ -51,6 +51,12 @@ export default class UnisastraSettingTab extends PluginSettingTab {
 		this.clearPreviewComponent();
 	}
 
+	refreshIfVisible(): void {
+		if (this.visible) {
+			this.display();
+		}
+	}
+
 	setActiveTab(id: string): void {
 		this.activeTab = id;
 	}
