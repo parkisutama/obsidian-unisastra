@@ -3,9 +3,9 @@
 
 import type { EditorView } from "@codemirror/view";
 import type { Editor, MarkdownFileInfo, MarkdownView } from "obsidian";
-import { Notice } from "obsidian";
 import { insertBlockId } from "@/cm6/outliner/block-id";
 import { EditorCommand } from "../base/editor-command";
+import { copyReference } from "./copy-reference";
 
 export class CopyBlockEmbed extends EditorCommand {
 	readonly commandKey = "copy-block-embed";
@@ -20,16 +20,14 @@ export class CopyBlockEmbed extends EditorCommand {
 		});
 	}
 
-	protected onCommand(editor: Editor, _view: MarkdownView | MarkdownFileInfo) {
-		const cm = (editor as unknown as { cm: EditorView }).cm;
-		const blockId = insertBlockId(cm);
-		const file = this.tm.plugin.app.workspace.getActiveFile();
+	protected onCommand(editor: Editor, view: MarkdownView | MarkdownFileInfo) {
+		const { file } = view;
 		if (!file) {
 			return;
 		}
 
-		const embed = `![[${file.basename}#^${blockId}]]`;
-		navigator.clipboard.writeText(embed);
-		new Notice(`Copied: ${embed}`);
+		const cm = (editor as unknown as { cm: EditorView }).cm;
+		const embed = `![[${file.basename}#^${insertBlockId(cm)}]]`;
+		void copyReference(cm.dom.ownerDocument.defaultView ?? window, embed);
 	}
 }

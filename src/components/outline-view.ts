@@ -11,6 +11,7 @@ import {
 	setIcon,
 	type WorkspaceLeaf,
 } from "obsidian";
+import { copyReference } from "@/capabilities/commands/copy-reference";
 import { resolveListItem, toggleTaskItem } from "@/cm6/list-service";
 import { insertBlockId } from "@/cm6/outliner/block-id";
 import {
@@ -1092,10 +1093,8 @@ export class OutlineView extends ItemView {
 		cm.dispatch({ selection: { anchor: line.from } });
 		const blockId = insertBlockId(cm);
 		const reference = `${asEmbed ? "!" : ""}[[${file.basename}#^${blockId}]]`;
-		navigator.clipboard.writeText(reference).catch((error) => {
-			console.error("Failed to copy outline reference:", error);
-		});
-		new Notice(`Copied: ${reference}`);
+		// The click came from this panel, so its window holds the focus the clipboard needs.
+		void copyReference(this.ownerWindow, reference);
 		cm.focus();
 		this.scheduleUpdate();
 	}

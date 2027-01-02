@@ -1,9 +1,9 @@
 # Rencana perbaikan quality roadmap
 
-Status: menunggu persetujuan maintainer (G2: pending).
+Status: disetujui untuk dilanjutkan oleh maintainer, 2 Januari 2027. Lihat [tasks.md](tasks.md).
 Tanggal: 2 Januari 2027. Basis: `5896e25` (`codex/univeritas-standard`). Branch plan: `claude/quality-roadmap-plan`.
 
-Plan ini menyimpan pendekatan dan acceptance. Status tiap task dicatat di `tasks.md`, yang dibuat setelah plan disetujui.
+Plan ini menyimpan pendekatan dan acceptance. Status tiap task dicatat di `tasks.md`.
 Ikuti [AGENTS.md](../../../AGENTS.md) dan pilih metode lewat [univeritas-route](../../../skills/univeritas-route/SKILL.md).
 
 **Tujuan:** menutup Q3b dan Q6, lalu menyiapkan bukti untuk temuan lain yang menyangkut Unisastra.
@@ -150,14 +150,14 @@ T02 mendahului T08 sesuai handoff roadmap.
 **File:** buat `src/capabilities/commands/copy-reference.ts` dan `tests/copy-reference.test.ts`.
 Ubah `copy-block-link.ts`, `copy-block-embed.ts` di folder yang sama dan `src/components/outline-view.ts`.
 
-**Antarmuka:** `copyReference(view: EditorView, text: string): Promise<boolean>`.
-Fungsi memakai clipboard dari `view.dom.ownerDocument.defaultView` dan tidak pernah reject.
+**Antarmuka:** `copyReference(win: Window, text: string): Promise<boolean>`, tidak pernah reject.
+Command mengirim jendela editor. Panel Outline mengirim jendelanya sendiri, karena jendela itulah yang memegang fokus saat diklik.
 
 - Tulis test untuk perilaku berikut, lalu pastikan gagal:
   - tulis masih tertunda: 0 notice
   - berhasil: tepat satu notice `Copied: <teks>`
   - ditolak atau clipboard tidak ada: tepat satu notice `Could not copy to the clipboard. Try again.`
-  - view popout: clipboard milik jendela popout yang dipanggil
+  - editor di popout: clipboard milik jendela popout yang dipanggil
   - kedua command tanpa file: dokumen tidak berubah
   - gagal lalu dicoba lagi: block ID sama dan hanya ada satu perubahan dokumen
 - Implementasikan. Kedua command memakai `view.file` dari callback, memeriksanya sebelum `insertBlockId`, lalu memanggil `copyReference`.

@@ -1,0 +1,18 @@
+# Task quality roadmap
+
+[Plan dan acceptance](plan.md). Maintainer meminta plan dilanjutkan pada 2 Januari 2027, setelah empat rekomendasi
+keputusan diajukan. Izin mencakup commit lokal dan uji native di `univault`. Push, PR, merge dan rilis tidak termasuk.
+
+| ID | Status | Bukti |
+| --- | --- | --- |
+| QR-T01 | blocked: izin push dan baseline Univeritas di `main` | — |
+| QR-T02 | blocked: QA native | `copy-reference.test.ts`: tertunda, ditolak, tanpa clipboard, tanpa file, coba ulang memakai block ID yang sama, clipboard milik jendela editor. |
+| QR-T03 | pending | — |
+| QR-T04 | pending | — |
+| QR-T05 | pending | — |
+| QR-T06 | pending | — |
+| QR-T07 | pending | — |
+| QR-T08 | pending | — |
+| QR-T09 | pending | — |
+| QR-T10 | pending | — |
+| QR-T11 | pending: perlu spec | — |
