@@ -77,6 +77,7 @@ sudah ditutup atau digantikan di register. Tidak ada pekerjaan baru untuk ID ter
 | QR-N12 | `docs/handoff/current.md` berhenti di 16 November 2026. `docs/development-status.md` menyebut mode dan toolbar belum di-push, padahal sudah terbit di 0.0.3 | Sesi berikutnya dapat salah membaca keadaan |
 | QR-N13 | `SettingsWriter` memakai `structuredClone`, yang membuang `anchor` dan `head` dari `SelectionRange`. Posisi kursor tersimpan sebagai `{from, to, flags}` sejak 0.0.1 | Setelah restart, kursor selalu kembali ke awal catatan. Diperbaiki di T05. Format `{anchor, head}` dipulihkan dan entri lama tetap terbaca |
 | QR-N14 | Satu tes di `journal-entry.test.ts` mendekati batas 5 detik saat coverage berjalan di mesin sibuk. Di `5896e25` tercatat 4 detik | Gate dapat gagal tanpa perubahan kode. Tes itu kini memakai batas 20 detik |
+| QR-N15 | `src/lib.ts` menyimpan settings tanpa syarat setelah memuat. `data.json` yang rusak ditimpa nilai bawaan | Settings pengguna hilang tanpa pemberitahuan. Terbukti native pada 1.16.3 |
 
 ### Arsitektur dan maintainability
 
@@ -271,9 +272,10 @@ Lockfile hanya berubah pada kedua paket itu. Bundle memakai CodeMirror milik hos
 - Teruskan satu warning Biome di `conformance/standard.test.mjs` untuk diperbaiki di sumbernya.
 - Saat rilis berikutnya, maintainer memeriksa build, attestation dan aset (VER-22), serta ruleset tag (TMP-04).
 
-### QR-T11: Hormati perubahan settings dari luar (QR-N11)
+### QR-T11: Lindungi settings di disk (QR-N11, QR-N15)
 
-**File awal:** `src/main.ts`, `src/lib.ts`, `src/settings-writer.ts`. Cakupan final ditentukan di spec.
+**File awal:** `src/main.ts`, `src/lib.ts`, `src/settings-writer.ts`. Cakupan final ditentukan di
+[spec](../settings-safety/spec.md).
 
 API `onExternalSettingsChange` tersedia sejak Obsidian 1.5.7. Spec perlu menentukan nasib simpanan yang masih antre
 dan cara fitur aktif menerapkan settings baru. Tulis ADR jika kontrak settings berubah.
