@@ -3,8 +3,14 @@
 // Copyright (c) 2023-2026 Davis Riedel
 // Modifications Copyright (C) 2025-2026 Parkis Utama
 
-import { RangeSet, Transaction } from "@codemirror/state";
-import { type Decoration, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { Transaction } from "@codemirror/state";
+import {
+	Decoration,
+	type DecorationSet,
+	EditorView,
+	ViewPlugin,
+	type ViewUpdate,
+} from "@codemirror/view";
 import { ItemView, Platform } from "obsidian";
 import {
 	effectiveSettings,
@@ -67,7 +73,7 @@ class UnisastraCM6Plugin {
 
 	private isInitialInteraction = true;
 	private isRenderingAllowedUserEvent = false;
-	decorations: RangeSet<Decoration> = RangeSet.empty;
+	decorations: DecorationSet = Decoration.none;
 
 	private isPerWindowPropsReloadRequired = false;
 
@@ -550,7 +556,7 @@ class UnisastraCM6Plugin {
 	}
 
 	private applyDecorations() {
-		this.decorations = RangeSet.empty;
+		this.decorations = Decoration.none;
 		if (
 			!effectiveSettings(this.tm, this.view).dimming.isDimUnfocusedEnabled ||
 			this.tm.settings.dimming.dimUnfocusedMode !== "sentences"
@@ -681,7 +687,7 @@ class UnisastraCM6Plugin {
 		const rcp = this.tm.getRestoreCursorPositionFeature();
 
 		// Persite the previous state everytime a new file is opened
-		rcp.saveState(); // NOTE: async function is intentionally not awaited
+		rcp.persistState();
 
 		const fileName = rcp.getFilePathForEditorView(view);
 

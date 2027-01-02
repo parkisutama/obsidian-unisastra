@@ -152,7 +152,7 @@ export default class Mononote extends FeatureToggle {
 					finish();
 					return;
 				}
-				const ephemeralState = { ...activeLeaf.getEphemeralState() };
+				const ephemeralState: object = Object.assign({}, activeLeaf.getEphemeralState() as unknown);
 				const hasEphemeralState = Object.keys(ephemeralState).length > 0;
 
 				if (activeLeaf.view.navigation && activeLeaf.history.backHistory.length > 0) {

@@ -23,7 +23,7 @@ export default class DimUnfocusedMode extends Feature {
 					dropdown
 						.addOption(DIM_UNFOCUSED_MODE.PARAGRAPHS, "Paragraphs")
 						.addOption(DIM_UNFOCUSED_MODE.SENTENCES, "Sentences")
-						.setValue(this.getSettingValue() as DimUnfocusedModeType)
+						.setValue(this.getSettingValue())
 						.onChange((newValue) => {
 							this.change(newValue as DimUnfocusedModeType);
 						}),
@@ -33,8 +33,7 @@ export default class DimUnfocusedMode extends Feature {
 
 	override load() {
 		super.load();
-		this.tm.perWindowProps.bodyAttrs["data-unisastra-dim-unfocused-mode"] =
-			this.getSettingValue() as DimUnfocusedModeType;
+		this.tm.perWindowProps.bodyAttrs["data-unisastra-dim-unfocused-mode"] = this.getSettingValue();
 	}
 
 	private change(newValue: DimUnfocusedModeType) {

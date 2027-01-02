@@ -27,7 +27,7 @@ export default class DimUnfocusedEditorsBehavior extends Feature {
 							"Dim all but the previously focused paragraph / sentence",
 						)
 						.addOption(DIM_UNFOCUSED_EDITORS_BEHAVIOR.ALL, "Dim everything")
-						.setValue(this.getSettingValue() as DimUnfocusedEditorsBehaviorType)
+						.setValue(this.getSettingValue())
 						.onChange((newValue) => {
 							this.changeDimUnfocusedEditorsBehavior(newValue as DimUnfocusedEditorsBehaviorType);
 						}),
@@ -38,7 +38,7 @@ export default class DimUnfocusedEditorsBehavior extends Feature {
 	override load() {
 		super.load();
 		this.tm.perWindowProps.bodyAttrs["data-unisastra-dim-unfocused-editors-behavior"] =
-			this.getSettingValue() as DimUnfocusedEditorsBehaviorType;
+			this.getSettingValue();
 	}
 
 	private changeDimUnfocusedEditorsBehavior(newValue: DimUnfocusedEditorsBehaviorType) {

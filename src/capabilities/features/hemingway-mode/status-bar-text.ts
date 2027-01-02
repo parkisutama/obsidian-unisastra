@@ -19,7 +19,7 @@ export default class HemingwayModeStatusBarText extends Feature {
 				.setDesc(this.settingDesc)
 				.setClass("unisastra-setting")
 				.addText((text) =>
-					text.setValue(this.getSettingValue() as string).onChange((newValue) => {
+					text.setValue(this.getSettingValue()).onChange((newValue) => {
 						this.setSettingValue(newValue);
 						this.tm.saveSettings().catch((error) => {
 							console.error("Failed to save settings:", error);

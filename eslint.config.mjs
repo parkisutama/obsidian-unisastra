@@ -1,63 +1,32 @@
 import json from "@eslint/json";
-import tsparser from "@typescript-eslint/parser";
+import tsParser from "@typescript-eslint/parser";
 import { defineConfig } from "eslint/config";
 import obsidianmd from "eslint-plugin-obsidianmd";
-import { PlainTextParser } from "eslint-plugin-obsidianmd/dist/lib/plainTextParser.js";
 
-const obsidianRules = {
-	"obsidianmd/commands/no-command-in-command-id": "error",
-	"obsidianmd/commands/no-command-in-command-name": "error",
-	"obsidianmd/commands/no-default-hotkeys": "error",
-	"obsidianmd/commands/no-plugin-id-in-command-id": "error",
-	"obsidianmd/commands/no-plugin-name-in-command-name": "error",
-	"obsidianmd/detach-leaves": "error",
-	"obsidianmd/editor-drop-paste": "error",
-	"obsidianmd/hardcoded-config-path": "error",
-	"obsidianmd/no-forbidden-elements": "error",
-	"obsidianmd/no-global-this": "error",
-	"obsidianmd/no-sample-code": "error",
-	"obsidianmd/no-static-styles-assignment": "error",
-	"obsidianmd/no-tfile-tfolder-cast": "error",
-	"obsidianmd/object-assign": "error",
-	"obsidianmd/platform": "error",
-	"obsidianmd/prefer-abstract-input-suggest": "error",
-	"obsidianmd/prefer-active-doc": "warn",
-	"obsidianmd/prefer-get-language": "error",
-	"obsidianmd/prefer-window-timers": "error",
-	"obsidianmd/regex-lookbehind": "error",
-	"obsidianmd/sample-names": "error",
-	"obsidianmd/settings-tab/no-manual-html-headings": "error",
-	"obsidianmd/settings-tab/no-problematic-settings-headings": "error",
-	"obsidianmd/ui/sentence-case": ["error", { enforceCamelCaseLower: true }],
-	"obsidianmd/vault/iterate": "error",
-};
-
-const typedObsidianRules = {
-	"obsidianmd/no-plugin-as-component": "error",
-	"obsidianmd/no-unsupported-api": "error",
-	"obsidianmd/no-view-references-in-plugin": "error",
-	"obsidianmd/prefer-file-manager-trash-file": "warn",
-	"obsidianmd/prefer-instanceof": "error",
-};
+// 0.6 exports flat configs. Keep the TypeScript file selectors and exceptions
+// while leaving general linting to Biome.
+const sourceRules = obsidianmd.configs.recommended.flatMap(({ files, ignores, rules }) => {
+	const entries = Object.entries(rules ?? {}).filter(([id]) => id.startsWith("obsidianmd/"));
+	if (!entries.length) return [];
+	return [{ files, ignores: ignores ?? [], rules: Object.fromEntries(entries) }];
+});
 
 export default defineConfig([
 	{
-		plugins: {
-			obsidianmd,
-		},
+		ignores: ["node_modules/**", "dist/**"],
 	},
 	{
 		files: ["src/**/*.ts"],
+		extends: sourceRules,
 		languageOptions: {
-			parser: tsparser,
+			parser: tsParser,
 			parserOptions: {
-				project: "./tsconfig.json",
+				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
 			},
 		},
-		rules: {
-			...obsidianRules,
-			...typedObsidianRules,
+		plugins: {
+			obsidianmd,
 		},
 	},
 	{
@@ -73,8 +42,9 @@ export default defineConfig([
 	},
 	{
 		files: ["LICENSE"],
-		languageOptions: {
-			parser: PlainTextParser,
+		language: "obsidianmd/plain-text",
+		plugins: {
+			obsidianmd,
 		},
 		rules: {
 			"obsidianmd/validate-license": "error",

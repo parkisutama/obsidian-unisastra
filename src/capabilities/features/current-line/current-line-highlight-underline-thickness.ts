@@ -18,8 +18,7 @@ export default class CurrentLineHighlightUnderlineThickness extends Feature {
 				.addSlider((slider) =>
 					slider
 						.setLimits(1, 5, 1)
-						.setDynamicTooltip()
-						.setValue(this.getSettingValue() as number)
+						.setValue(this.getSettingValue())
 						.onChange((newValue) => {
 							this.changeCurrentLineHighlightUnderlineThickness(newValue);
 						}),

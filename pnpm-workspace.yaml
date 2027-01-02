@@ -8,8 +8,8 @@ allowBuilds:
 
 # CM6 extensions and history annotations must share the host-compatible instances.
 overrides:
-  "@codemirror/state": "6.5.0"
-  "@codemirror/view": "6.38.6"
+  "@codemirror/state": "6.7.6"
+  "@codemirror/view": "6.43.13"
   # Dev-only. Removing these restores vulnerable minimatch 8, 9 and 10 (GHSA-g3hv-75wg-m249).
   # Drop each pin when that parent resolves safely on its own. GHSA-p9q2-3w37-w9wr needs >=11.0.25.
   "eslint-plugin-json-schema-validator>minimatch": "11.0.31"

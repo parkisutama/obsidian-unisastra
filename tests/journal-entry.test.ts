@@ -527,6 +527,7 @@ describe("generated nested lists", () => {
 		return rows;
 	}
 
+	// Thousands of resolutions: close to the 5 s default under coverage on a busy machine.
 	it("top-level subtrees never overlap and never skip a list line", () => {
 		for (let seed = 1; seed <= 200; seed++) {
 			const source = generate(seed).join("\n");
@@ -563,5 +564,5 @@ describe("generated nested lists", () => {
 				}
 			}
 		}
-	});
+	}, 20_000);
 });

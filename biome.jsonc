@@ -1,21 +1,7 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-	"vcs": {
-		"enabled": true,
-		"clientKind": "git",
-		"useIgnoreFile": true
-	},
+	"extends": ["./conformance/biome-base.jsonc"],
 	"files": {
-		"includes": ["**", "!pnpm-lock.yaml", "!!skills/superpowers", "!skills/sources.json"]
-	},
-	"formatter": {
-		"indentStyle": "tab",
-		"lineWidth": 100
-	},
-	"linter": {
-		"enabled": true,
-		"rules": {
-			"preset": "recommended"
-		}
+		"includes": ["**", "!pnpm-lock.yaml", "!skills", "!src/**/*.scss"]
 	}
 }

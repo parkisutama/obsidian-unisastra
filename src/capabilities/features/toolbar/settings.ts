@@ -141,7 +141,11 @@ function normalizeActionsByMode(
 			return mode === "journaling" ? [...DEFAULT_JOURNALING_ACTIONS, ...fallback] : [...fallback];
 		}
 		return [
-			...new Set(list.filter((id): id is ToolbarActionId => TOOLBAR_ACTION_IDS.includes(id))),
+			...new Set(
+				list.filter((id: unknown): id is ToolbarActionId =>
+					(TOOLBAR_ACTION_IDS as readonly unknown[]).includes(id),
+				),
+			),
 		];
 	}
 	return {

@@ -18,3 +18,4 @@ export const editorLivePreviewField = StateField.define<boolean>({
 	create: () => true,
 	update: (value) => value,
 });
+export const editorEditorField = "editor";

@@ -1,0 +1,20 @@
+{
+  "source": "Parkis Utama, Markdown writing portability (MIT)",
+  "revision": "2026-09-16T13:55:56Z",
+  "license": "MIT",
+  "copyright": "2026 Parkis Utama",
+  "changes": "Local reference frontmatter and repository-specific timestamp guidance.",
+  "upstream_sha256": {
+    "SKILL.md": "444432a7a7c859b07a97838c780fc560b8cf0ef218f1f3961c43d5b7c339c373",
+    "references/CALLOUTS.md": "5aa140c2c8f5ad66ca2da2679d67cae11e7d97fd96f0f461d156a3120e17a79f",
+    "references/EMBEDS.md": "4750190242033982473c3c7ffaa0c32a900b778636df592a3ff069356e49b10b",
+    "references/PROPERTIES.md": "6857e3042692df346db87791933654b8fdc3f916e9648ef004ada7b8fe05c76a"
+  },
+  "local_sha256": {
+    "SKILL.md": "d307b2f5c7f756ee8a444bc32dea38dc5fa17069a44e7ed90b7c62059184f6e4",
+    "references/CALLOUTS.md": "a4a2477b77437cdba15974ebb81806416327d8408aa815d01dd71be426c60817",
+    "references/EMBEDS.md": "4d1e42d810fca9abe6adf32ffe3f2629851afcd75d4a4c93c0e6f7d4f3f17310",
+    "references/PROPERTIES.md": "91c2ec2280184220db97959debef0eeb4ac4bf3c7002c42ce8a80fbce0c1db06",
+    "LICENSE": "d1b138d959d4ecb00d50b355a0c58bfeb749942d69f50f66063137ed0b34930c"
+  }
+}

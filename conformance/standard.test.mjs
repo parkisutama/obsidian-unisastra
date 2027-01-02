@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -56,6 +57,8 @@ const RETIRED_SCRIPTS = [
 	"typecheck:ci",
 ];
 const REQUIRED_FILES = [
+	"pnpm-lock.yaml",
+	"eslint.config.mjs",
 	"README.md",
 	"CONTRIBUTING.md",
 	"SECURITY.md",
@@ -69,6 +72,7 @@ const REQUIRED_FILES = [
 	".gitattributes",
 	".env.example",
 	".github/dependabot.yml",
+	".github/workflows/audit.yml",
 	".github/workflows/ci.yml",
 	".github/workflows/release.yml",
 	"docs/releases/TEMPLATE.md",
@@ -81,29 +85,7 @@ const REQUIRED_FILES = [
 	".release-please-manifest.json",
 	"scripts/versions-map.mjs",
 ];
-// Exact pins: these decide lint output, format output, or the API the code compiles against.
-const EXACT_VERSIONS = {
-	"@biomejs/biome": "2.5.15",
-	"@eslint/json": "0.14.0",
-	obsidian: "1.14.4",
-};
-// Major lines; the lockfile holds the exact version.
-const VERSION_LINES = {
-	typescript: /^\^6\./,
-	// Not 10: eslint-plugin-obsidianmd depends on plugins whose eslint peer stops at 9.
-	eslint: /^\^9\./,
-	"typescript-eslint": /^\^8\./,
-	"@typescript-eslint/parser": /^\^8\./,
-	"eslint-plugin-obsidianmd": /^\^0\.4\./,
-	esbuild: /^\^0\.28\./,
-	vitest: /^\^5\./,
-	"@vitest/coverage-v8": /^\^5\./,
-	rumdl: /^\^0\.2\./,
-	"@types/node": /^\^24\./,
-	husky: /^\^9\./,
-	"@commitlint/cli": /^\^21\./,
-	"@commitlint/config-conventional": /^\^21\./,
-};
+const policy = JSON.parse(readFileSync(new URL("./toolchain.json", import.meta.url), "utf8"));
 const FORBIDDEN_DEPENDENCIES = [
 	"ultracite",
 	"electron",
@@ -160,32 +142,84 @@ test("package.json has no retired script", () => {
 	assert.deepEqual(present, []);
 });
 
-test("build never copies to the vault and deploy builds first", () => {
-	assert.match(pkg.scripts?.deploy ?? "", /\bbuild\b/);
-	assert.match(pkg.scripts?.verify ?? "", /verify:artifacts/);
-	assert.match(pkg.scripts?.verify ?? "", /conformance/);
+test("aggregate gates invoke the required scripts in order", () => {
+	const common = ["typecheck", "lint", "lint:obsidian", "lint:md"];
+	for (const [gate, required] of Object.entries({
+		check: [...common, "test"],
+		verify: [...common, "test:coverage", "build", "verify:artifacts", "conformance"],
+	})) {
+		const steps = pkg.scripts[gate].split("&&").map((step) => step.trim());
+		assert.deepEqual(
+			steps.filter((step) => required.some((id) => step === `pnpm run ${id}`)),
+			required.map((id) => `pnpm run ${id}`),
+			gate,
+		);
+	}
+	assert.match(pkg.scripts.deploy, /^pnpm run build && /);
+	assert.equal(pkg.scripts.conformance, "node --test conformance/standard.test.mjs");
+	assert.equal(pkg.scripts["lint:obsidian"], "eslint src manifest.json LICENSE");
+});
+
+test("effective ESLint config protects TypeScript, manifest and license", async () => {
+	const { ESLint } = createRequire(path.join(root, "package.json"))("eslint");
+	const eslint = new ESLint({ cwd: root });
+	for (const [file, rule] of [
+		["src/main.ts", "no-unsupported-api"],
+		["src/main.ts", "no-static-styles-assignment"],
+		["manifest.json", "validate-manifest"],
+		["LICENSE", "validate-license"],
+	]) {
+		const config = await eslint.calculateConfigForFile(file);
+		assert.equal(config?.rules?.[`obsidianmd/${rule}`]?.[0], 2, `${file}: ${rule}`);
+	}
+});
+
+test("Obsidian lint catches unsafe unload and warns on hotkeys and trash handling", async () => {
+	const { ESLint } = createRequire(path.join(root, "package.json"))("eslint");
+	const eslint = new ESLint({ cwd: root });
+	const [result] = await eslint.lintText(
+		`import { Plugin } from "obsidian";
+		export default class Probe extends Plugin {
+			onunload() {
+				this.app.workspace.detachLeavesOfType("demo");
+			}
+			onload() {
+				this.addCommand({
+					id: "demo",
+					name: "Demo",
+					hotkeys: [{ modifiers: ["Mod"], key: "q" }],
+					callback: () => this.app.vault.trash(this.app.vault.getRoot(), true),
+				});
+			}
+		}`,
+		{ filePath: "src/main.ts" },
+	);
+	assert.equal(result.fatalErrorCount, 0, JSON.stringify(result.messages));
+	const rules = new Map(result.messages.map(({ ruleId, severity }) => [ruleId, severity]));
+	assert.equal(rules.get("obsidianmd/detach-leaves"), 2, "detach-leaves must fail lint");
+	assert.ok(rules.has("obsidianmd/commands/no-default-hotkeys"), "default hotkey undetected");
+	assert.ok(rules.has("obsidianmd/prefer-file-manager-trash-file"), "Vault.trash undetected");
 });
 
 test("toolchain identity matches the standard", () => {
-	assert.equal(pkg.packageManager, "pnpm@12.10.1");
-	assert.equal(pkg.engines?.node, ">=24");
-	assert.equal(read(".node-version").trim(), "24");
+	assert.equal(pkg.packageManager, policy.packageManager);
+	assert.equal(pkg.engines?.node, `>=${policy.node}`);
+	assert.equal(read(".node-version").trim(), policy.node);
 	assert.equal(pkg.private, true);
 	assert.equal(pkg.license, "GPL-3.0-only");
 });
 
 test("pinned tools use the exact standard version", () => {
-	const actual = Object.fromEntries(
-		Object.keys(EXACT_VERSIONS).map((name) => [name, devDependencies[name]]),
-	);
-	assert.deepEqual(actual, EXACT_VERSIONS);
+	for (const [name, version] of Object.entries(policy.devDependencies)) {
+		assert.equal(devDependencies[name], version, name);
+	}
+	for (const [name, version] of Object.entries(policy.optionalDevDependencies)) {
+		if (name in devDependencies) assert.equal(devDependencies[name], version, name);
+	}
 });
 
-test("shared tools are on the standard version line", () => {
-	const wrong = Object.entries(VERSION_LINES)
-		.filter(([name, line]) => !line.test(devDependencies[name] ?? ""))
-		.map(([name]) => `${name}: ${devDependencies[name] ?? "missing"}`);
-	assert.deepEqual(wrong, []);
+test("Biome inherits the shared checks", () => {
+	assert.match(read("biome.jsonc"), /"extends"\s*:\s*\[\s*"\.\/conformance\/biome-base\.jsonc"/);
 });
 
 test("no forbidden dependency is declared", () => {
@@ -208,6 +242,11 @@ test("the release configuration tags the plugin version without a prefix", () =>
 	const config = readJson("release-please-config.json");
 	const releaseManifest = readJson(".release-please-manifest.json");
 	assert.equal(config["include-v-in-tag"], false);
+	assert.equal(config["include-component-in-tag"], false);
+	if (releaseManifest["."] === "0.0.0") {
+		// The Node strategy treats 0.0.0 as no release and otherwise starts at 1.0.0.
+		assert.equal(config.packages["."]["initial-version"], "0.0.1");
+	}
 	assert.equal(config.packages["."]["package-name"], pkg.name);
 	assert.deepEqual(config.packages["."]["extra-files"], [
 		{ type: "json", path: "manifest.json", jsonpath: "$.version" },
@@ -224,6 +263,22 @@ test("commit hooks run the check gate and commitlint", () => {
 test("required repository files exist", () => {
 	const missing = REQUIRED_FILES.filter((file) => !exists(file));
 	assert.deepEqual(missing, []);
+});
+
+test("only the pnpm lockfile is tracked", () => {
+	assert.deepEqual(
+		tracked.filter((file) =>
+			[
+				"package-lock.json",
+				"npm-shrinkwrap.json",
+				"yarn.lock",
+				"bun.lock",
+				"bun.lockb",
+				"pnpm-lock.yaml",
+			].includes(file),
+		),
+		["pnpm-lock.yaml"],
+	);
 });
 
 test("no build artifact is tracked by git", () => {
@@ -277,6 +332,13 @@ test("no workflow interpolates a github context into a shell script", () => {
 		}
 	}
 	assert.deepEqual(injected, []);
+});
+
+test("scheduled audit checks the full dependency graph", () => {
+	const audit = read(".github/workflows/audit.yml");
+	assert.match(audit, /^  schedule:\s+?- cron:/m);
+	assert.match(audit, /pnpm audit --audit-level high --json/);
+	assert.doesNotMatch(audit, /--prod\b|continue-on-error: true/);
 });
 
 test("ci.yml runs the verify entry point", () => {

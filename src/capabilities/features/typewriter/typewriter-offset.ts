@@ -18,7 +18,6 @@ export default class TypewriterOffset extends Feature {
 				.addSlider((slider) =>
 					slider
 						.setLimits(0, 100, 5)
-						.setDynamicTooltip()
 						.setValue((this.getSettingValue() as number) * 100)
 						.onChange((newValue) => {
 							this.changeTypewriterOffset(newValue / 100);

@@ -11,6 +11,7 @@ import {
 	setIcon,
 	type WorkspaceLeaf,
 } from "obsidian";
+import { copyReference } from "@/capabilities/commands/copy-reference";
 import { resolveListItem, toggleTaskItem } from "@/cm6/list-service";
 import { insertBlockId } from "@/cm6/outliner/block-id";
 import {
@@ -127,9 +128,9 @@ export class OutlineView extends ItemView {
 
 	override onOpen(): Promise<void> {
 		this.closed = false;
-		this.buildOutline();
+		this.refreshOutline();
 		// Retry after delay in case syntax tree wasn't ready
-		this.updateTimeout = this.ownerWindow.setTimeout(() => this.buildOutline(), 1000);
+		this.updateTimeout = this.ownerWindow.setTimeout(() => this.refreshOutline(), 1000);
 
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", () => {
@@ -171,12 +172,15 @@ export class OutlineView extends ItemView {
 			this.ownerWindow.clearTimeout(this.updateTimeout);
 			this.updateTimeout = null;
 		}
-		if (this.collapseSaveTimeout) {
-			window.clearTimeout(this.collapseSaveTimeout);
-			this.collapseSaveTimeout = null;
-		}
+		this.flushCollapseState();
 
 		return Promise.resolve();
+	}
+
+	private refreshOutline() {
+		this.buildOutline().catch((error: unknown) => {
+			console.error("Unisastra: building the outline failed.", error);
+		});
 	}
 
 	private scheduleUpdate() {
@@ -187,7 +191,7 @@ export class OutlineView extends ItemView {
 		if (this.updateTimeout) {
 			this.ownerWindow.clearTimeout(this.updateTimeout);
 		}
-		this.updateTimeout = this.ownerWindow.setTimeout(() => this.buildOutline(), 200);
+		this.updateTimeout = this.ownerWindow.setTimeout(() => this.refreshOutline(), 200);
 	}
 
 	private getActiveEntryIndex(entries: OutlineEntry[], selectionPos: number): number {
@@ -417,29 +421,33 @@ export class OutlineView extends ItemView {
 			return;
 		}
 
+		this.flushCollapseState();
 		const savedState = this.tm.settings.outliner.sidebarCollapseState[filePath] ?? {};
 		this.collapseState = new Map(Object.entries(savedState));
 		this.collapseStateFilePath = filePath;
 	}
 
 	private persistCollapseState() {
-		const filePath = this.collapseStateFilePath;
-		if (!filePath) {
-			return;
-		}
-
 		if (this.collapseSaveTimeout) {
 			window.clearTimeout(this.collapseSaveTimeout);
 		}
+		this.collapseSaveTimeout = window.setTimeout(() => this.flushCollapseState(), 200);
+	}
 
-		this.collapseSaveTimeout = window.setTimeout(() => {
-			this.tm.settings.outliner.sidebarCollapseState[filePath] = Object.fromEntries(
-				this.collapseState,
-			);
-			this.tm.saveSettings().catch((error) => {
-				console.error("Failed to save outline collapse state:", error);
-			});
-		}, 200);
+	/** Saves a pending collapse now, before its note or this panel goes away. */
+	private flushCollapseState() {
+		const filePath = this.collapseStateFilePath;
+		if (!this.collapseSaveTimeout || !filePath) {
+			return;
+		}
+		window.clearTimeout(this.collapseSaveTimeout);
+		this.collapseSaveTimeout = null;
+		this.tm.settings.outliner.sidebarCollapseState[filePath] = Object.fromEntries(
+			this.collapseState,
+		);
+		this.tm.saveSettings().catch((error) => {
+			console.error("Failed to save outline collapse state:", error);
+		});
 	}
 
 	private revealActiveItemIfNeeded(activeItem: HTMLElement) {
@@ -1092,10 +1100,8 @@ export class OutlineView extends ItemView {
 		cm.dispatch({ selection: { anchor: line.from } });
 		const blockId = insertBlockId(cm);
 		const reference = `${asEmbed ? "!" : ""}[[${file.basename}#^${blockId}]]`;
-		navigator.clipboard.writeText(reference).catch((error) => {
-			console.error("Failed to copy outline reference:", error);
-		});
-		new Notice(`Copied: ${reference}`);
+		// The click came from this panel, so its window holds the focus the clipboard needs.
+		void copyReference(this.ownerWindow, reference);
 		cm.focus();
 		this.scheduleUpdate();
 	}
@@ -1115,7 +1121,7 @@ export class OutlineView extends ItemView {
 		const { cm } = editorContext;
 		const line = cm.state.doc.lineAt(pos);
 		cm.dispatch({ selection: { anchor: line.from } });
-		if (!operation({ state: cm.state, dispatch: cm.dispatch })) {
+		if (!operation(cm)) {
 			new Notice("This action only works on list items.");
 			return;
 		}

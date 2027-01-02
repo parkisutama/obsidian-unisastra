@@ -23,7 +23,8 @@ export default class HemingwayMode extends FeatureToggle {
 	private readonly handlers = new Map<WritingModeTarget, (event: KeyboardEvent) => void>();
 	override load() {
 		super.load();
-		this.statusBarItem = this.tm.plugin.addStatusBarItem();
+		// Settings changed on disk load the feature again.
+		this.statusBarItem ??= this.tm.plugin.addStatusBarItem();
 		this.statusBarItem.addClass("unisastra-hemingway-mode-status");
 		this.updateStatusBar();
 	}

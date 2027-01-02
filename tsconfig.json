@@ -32,5 +32,5 @@
 			"@/*": ["./src/*"]
 		}
 	},
-	"exclude": ["node_modules", "dist", "lib-dist", "skills/superpowers"]
+	"exclude": ["node_modules", "dist", "coverage", "lib-dist", "skills/superpowers"]
 }

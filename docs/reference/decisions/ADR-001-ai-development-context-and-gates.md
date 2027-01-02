@@ -3,6 +3,10 @@
 - Date: 2026-09-12
 - Status: Accepted
 
+## Current applicability
+
+The [Univeritas engineering standard](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/obsidian-plugin-engineering-standard.md) now governs CI and release metadata. Use `pnpm run verify` and the Release PR. The docs build, `check:ci` and former release message below describe the original decision. The agent entry points, Husky checks and Windows runner rationale still apply.
+
 ## Context
 
 The maintainer requested standardization with

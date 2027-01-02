@@ -7,9 +7,6 @@ exclude = [
   ".github",
   "node_modules",
   "vendor",
-  # Vendored skill snapshots. Keep the project guide in scope.
-  "skills/agent-skills",
-  "skills/superpowers",
   "lib-dist",
   "dist",
   "build",
@@ -17,7 +14,8 @@ exclude = [
   "src/texts",
   "LICENSE.md",
   # Written by the release tooling in its own format.
-  "CHANGELOG.md"
+  "CHANGELOG.md",
+  "skills",
 ]
 
 respect-gitignore = true

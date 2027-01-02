@@ -14,7 +14,7 @@ export default class UnisastraPlugin extends Plugin {
 		super(app, manifest);
 		this.tm = new UnisastraCore(
 			this,
-			async () => await this.loadData(),
+			async () => (await this.loadData()) as Partial<UnisastraSettings> | null,
 			async (settings: UnisastraSettings) => await this.saveData(settings),
 		);
 	}
@@ -24,6 +24,11 @@ export default class UnisastraPlugin extends Plugin {
 
 		this.tm.loadSettingsTab();
 	}
+
+	override async onExternalSettingsChange() {
+		await this.tm.reloadSettings();
+	}
+
 	override onunload() {
 		this.tm.unload();
 	}

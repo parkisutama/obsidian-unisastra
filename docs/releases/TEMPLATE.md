@@ -14,6 +14,52 @@ Copy this file to `docs/releases/X.Y.Z.md` in the Release PR of a minor or major
 A patch release uses the Release PR description instead.
 The name has no `v` prefix, the same as the tag.
 
+## Public release notes
+
+Use this outline for every release, including patches. Edit the new section of
+`CHANGELOG.md` in the Release PR. Keep the generated version, date and comparison link.
+Check the resulting GitHub release body against that section. Keep the gate record private to the review process.
+Replace every bracketed instruction, omit empty headings and lead with any action needed before upgrading.
+
+```markdown
+## [X.Y.Z](https://github.com/OWNER/REPO/compare/PREVIOUS...X.Y.Z) (YYYY-MM-DD)
+
+[One sentence on the main benefit. Include minimum Obsidian version and platform changes when relevant.]
+
+### Breaking changes
+
+- [Who is affected, what changes and how to migrate or recover.]
+
+### What's new
+
+- [What users can now do and where to find it.]
+
+### Improvements
+
+- [What feels or behaves differently, with an example when useful.]
+
+### Bug fixes
+
+- [What used to fail, under which conditions and what now works.]
+
+### Security
+
+- [Impact, affected versions, update guidance and published advisory.]
+
+### Known issues
+
+- [Remaining limitation, workaround and tracking issue.]
+
+### Contributors
+
+- [Credit contributors by public handle and link the relevant PR.]
+```
+
+For a first release link the heading to the tag instead of a comparison.
+Use separate Deprecated and Removed headings for lifecycle changes.
+Group platform-specific changes under their feature with Desktop or Mobile labels.
+Keep internal build details and raw commit lists out of the public summary.
+
 ## Release Gate
 
 Keep the latest decision here; move earlier decisions to the change history.
@@ -28,7 +74,7 @@ Keep the latest decision here; move earlier decisions to the change history.
 - **Evidence gaps accepted:** none
 - **Next review trigger:** none
 
-Allowed decisions: `pending`, `approved`, `revise`, `postpone`, `withdrawn`.
+`pending` means no decision yet. Allowed outcomes: `approved`, `revise`, `postpone`, `withdrawn`.
 Only the decision owner sets a decision other than `pending`.
 
 ## Release
@@ -42,7 +88,7 @@ Only the decision owner sets a decision other than `pending`.
 | Evidence | Result | Where |
 | --- | --- | --- |
 | `pnpm run verify` in CI | _pass or fail_ | _link to the workflow run_ |
-| Runtime dependency audit | _result_ | _link_ |
+| Full dependency audit | _result_ | _link_ |
 | Native acceptance | _what was checked_ | _notes below_ |
 
 ## Native acceptance

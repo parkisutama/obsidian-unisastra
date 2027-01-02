@@ -27,7 +27,7 @@ export default class CurrentLineHighlightStyle extends Feature {
 					dropdown
 						.addOption(CURRENT_LINE_HIGHLIGHT_STYLE.BOX, "Box")
 						.addOption(CURRENT_LINE_HIGHLIGHT_STYLE.UNDERLINE, "Underline")
-						.setValue(this.getSettingValue() as CurrentLineHighlightStyleType)
+						.setValue(this.getSettingValue())
 						.onChange((newValue) => {
 							this.changeCurrentLineHighlightStyle(newValue as CurrentLineHighlightStyleType);
 						}),

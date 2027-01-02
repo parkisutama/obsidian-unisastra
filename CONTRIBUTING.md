@@ -1,5 +1,7 @@
 # Contributing
 
+The [Univeritas engineering standard](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/obsidian-plugin-engineering-standard.md) defines the shared commands, quality gates and release process.
+
 AI agents follow [AGENTS.md](AGENTS.md); the workflow below applies to everyone.
 
 Setup, local development, and the test vault are described in [DEVELOPMENT.md](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/unisastra/DEVELOPMENT.md).
@@ -33,11 +35,14 @@ linked destination files are rejected. Preflight is not atomic file replacement.
 Unconfigured `dev` skips operational deployment; `build` needs no running app.
 See [verification contract and evidence](docs/specs/deploy-target-verification/tasks.md).
 
+## Planned task commits
+
+Planned work uses one commit per task ID from `docs/specs/<slug>/tasks.md`, ending with a `Task: <ID>` trailer. Find it with `git log --grep "Task: TB-T03"`, and list the IDs in the pull request description.
+
 ## Commits and pull requests
 
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) with these types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`. A hook checks the message, and CI checks it again.
-- Planned work uses one commit per task ID from `docs/specs/<slug>/tasks.md`, ending with a `Task: <ID>` trailer. Find it with `git log --grep "Task: TB-T03"`, and list the IDs in the pull request description.
-- Work on a short-lived branch and open a pull request. `main` accepts changes only through a pull request with green checks.
+- Follow [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow). Work on a short-lived branch, open a pull request and respond to review. `main` accepts changes only through a pull request with green checks.
 - Pull requests are squash-merged, so the **pull request title** becomes the commit on `main`. Write it as a Conventional Commit: `feat` and `fix` appear in the changelog and decide the next version.
 - The pre-commit hook runs `pnpm run check`. Run `pnpm run verify` before pushing; CI runs the same command.
 - Review comments use [Conventional Comments](https://conventionalcomments.org/) labels such as `issue`, `suggestion`, `question`, and `nitpick`.

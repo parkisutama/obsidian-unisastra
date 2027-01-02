@@ -14,19 +14,24 @@ updates:
       production:
         dependency-type: production
     ignore:
-      # Pinned by the engineering standard; the conformance test fails on any other version.
-      # Raise them in the standard first, then here.
+      # Update shared tools in Univeritas first.
       - dependency-name: "@biomejs/biome"
+      - dependency-name: "@commitlint/cli"
+      - dependency-name: "@commitlint/config-conventional"
       - dependency-name: "@eslint/json"
-      - dependency-name: obsidian
-      # Held back by eslint-plugin-obsidianmd and typescript-eslint peer ranges.
-      - dependency-name: eslint
-        update-types: ["version-update:semver-major"]
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Follows the Node.js line in .node-version.
       - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: "@typescript-eslint/parser"
+      - dependency-name: "@vitest/coverage-v8"
+      - dependency-name: "esbuild"
+      - dependency-name: "eslint"
+      - dependency-name: "eslint-plugin-obsidianmd"
+      - dependency-name: "husky"
+      - dependency-name: "obsidian"
+      - dependency-name: "rumdl"
+      - dependency-name: "typescript"
+      - dependency-name: "typescript-eslint"
+      - dependency-name: "vitest"
+      - dependency-name: "happy-dom"
 
   - package-ecosystem: github-actions
     directory: /

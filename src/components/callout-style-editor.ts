@@ -197,7 +197,7 @@ export function renderCalloutStyleEditor(
 	colorSetting.addColorPicker((control) => {
 		colorPicker = control;
 		colorBinding.setValue(control, color || "#000000");
-		control.onChange(colorBinding.onChange);
+		control.onChange((value) => colorBinding.onChange(value));
 	});
 	new Setting(details)
 		.setName("Icon")
