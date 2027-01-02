@@ -1,6 +1,26 @@
-# AGENTS.md
+# AGENTS.md — Unisastra
 
-Use the [Univeritas engineering standard](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/obsidian-plugin-engineering-standard.md) for shared tooling, quality gates and releases. Follow the local rules below for product constraints and contributor responsibilities.
+## Development routing
+
+1. Check the target repository, branch, HEAD and local changes. Preserve unfinished work. Read the local constraints below before editing.
+2. Use `skills/univeritas-route/SKILL.md` to choose one method for the requested outcome. Read only the relevant plan, decisions, source and tests. Respect scope limits such as “review saja”.
+3. Resume an existing task branch or start a short-lived GitHub Flow branch before new artifacts. Keep shared tooling changes separate from product work.
+4. For stage 6, use `docs/specs/<slug>/plan.md` relative to the plugin root. Use the same lowercase kebab-case slug across plugins. This overrides skill defaults and dated filenames.
+5. For the Univeritas quality roadmap, open or update `docs/specs/quality-roadmap/plan.md`. Reuse existing task registers. Create adjacent `spec.md` or `tasks.md` only as needed.
+6. Resolve the current worktree with `git rev-parse --show-toplevel`. Check `git worktree list` for pending work. Move plans as regular files. Leave no symlink or redirect. Start a dependent worktree from a commit containing the plan, or coordinate with the current writer first.
+
+Use the approved PRD, SPEC and ADRs for decisions. Record G1 in the PRD, G2 in the SPEC or bounded PR, and G3 in the release record or patch PR. Reuse explicit decisions within their scope. Never infer approval from a prompt example, elapsed time or passing tests.
+
+## Quality and handoff
+
+- Follow the [engineering standard](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/obsidian-plugin-engineering-standard.md) and [quality roadmap](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/quality-roadmap.md#repository-handoff). In the local Univeritas workspace, prefer the checked-out copies in `../docs/`. Standalone checkouts use their own tracked configuration.
+- Use Node from `.node-version`, pnpm from `package.json` and shared pins from `conformance/toolchain.json`. Install with `pnpm install --frozen-lockfile`. Propose shared tool, workflow and skill changes in Univeritas first.
+- Work one testable task at a time. Reproduce defects with a failing regression test. Preserve data, identifiers, SPDX notices and platform constraints. Update affected documentation and link the task to evidence.
+- Run focused tests and `pnpm run check` per task. Run `pnpm run verify` before integration or push. Check peers and audit the full graph for dependency changes. Report failures and skipped checks. Never bypass hooks or weaken gates.
+- Keep credentials, private vault data and raw session logs out of reports and delegated work. Do not read secrets. Treat `dev`, `deploy` and native scripts as potential vault writes. Verify the authorized test target first.
+- Follow the repository's explicit permissions. Review the staged diff and use Conventional Commits when authorized. A local commit grants no permission to push, open a PR, merge, change remotes, deploy or release.
+- Record branch, tested SHA, results, native gaps, blockers and next action in the applicable local handoff. Distinguish local checks, hosted CI and native Obsidian acceptance.
+- For a progress report, verify the Univeritas root. If the worktree is elsewhere, inspect the parent of the primary plugin checkout from `git worktree list`. From the verified Univeritas root, follow `docs/progress/README.md` and update only `docs/progress/<manifest.id>.md`. Preserve history. If unavailable, return a draft and state that it was not saved.
 
 ## Read first
 
@@ -26,43 +46,23 @@ describe the contract; verify implementation rather than assuming a plan is ship
   Rencana di spesifikasi outliner bukan bukti bahwa semua kebutuhan sudah shipped.
 - Untuk menentukan prioritas, paparkan manfaat pengguna, risiko regresi editor/data,
   compatibility, effort, dependency, dan bukti yang masih kurang. Gunakan
-  `prioritization-advisor` atau `feature-investment-advisor` bila ada beberapa opsi.
+  bukti dari pengguna dan pengujian untuk membandingkan opsi.
   Jangan memilih roadmap atau perluasan scope tanpa keputusan maintainer.
 - Utamakan perbaikan yang menjaga workflow menulis, selection, folding, dan Markdown
   vault. Hindari migrasi besar hanya untuk menyamakan struktur dengan repo referensi.
 - Kerjakan satu tema dalam vertical slice: perilaku pengguna, implementasi, test,
   dokumentasi, dan acceptance. Pisahkan pekerjaan produk dari tooling dan release.
 
-## Pemilihan skill AI
+## Planning checkpoints
 
-Gunakan skill yang tersedia dan relevan di lingkungan AI saat ini. Baca SKILL.md
-sebelum menerapkannya dan beri tahu pengguna skill yang dipakai. Nama pendek di
-bawah merujuk skill dengan nama tersebut, termasuk prefix plugin bila ada.
-Jangan menganggap daftar ini membuat skill otomatis terpasang atau terpanggil.
-
-| Kondisi atau fase | Skill | Hasil yang diharapkan |
-| --- | --- | --- |
-| Kebutuhan pengguna atau produk baru | `problem-statement`, `jobs-to-be-done`, lalu `prd-development` sesuai kebutuhan | Masalah, pengguna, outcome, scope, dan acceptance criteria |
-| Requirement teknis belum jelas | `interview-me` | Intent, constraint, dan definisi sukses yang dikonfirmasi manusia |
-| Beberapa kandidat prioritas | `prioritization-advisor`, `feature-investment-advisor` | Trade-off dan rekomendasi untuk keputusan maintainer |
-| Fitur atau perubahan behavior yang memerlukan perencanaan | `spec-driven-development` | SPECIFY, PLAN, TASKS sebelum IMPLEMENT |
-| Memecah pekerjaan | `planning-and-task-breakdown` | Vertical slices, dependencies, acceptance, dan checkpoint QA |
-| Implementasi bertahap | `incremental-implementation` | Satu slice selesai dan diverifikasi sebelum slice berikutnya |
-| Perubahan behavior yang memerlukan regression test | `test-driven-development` | Test gagal yang mereproduksi kebutuhan, lalu implementasi minimal |
-| Bug atau gate gagal | `debugging-and-error-recovery` | Reproduksi, akar masalah, perbaikan, dan verifikasi |
-| Arsitektur, API publik, atau format Markdown berubah | `documentation-and-adrs` | ADR sebelum implementasi serta update baseline |
-| UI editor atau settings | `frontend-ui-engineering` | UI sesuai Obsidian, aksesibilitas, lifecycle, dan acceptance runtime |
-| Review sebelum integrasi | `code-review-and-quality`, `code-simplification` bila diperlukan | Review correctness, compatibility, risiko, dan kompleksitas |
-| CI, hooks, build, atau release | `ci-cd-and-automation`, `git-workflow-and-versioning`, `shipping-and-launch` sesuai task | Gate reproducible dan prosedur integrasi/release yang dapat direview |
-
-Pilih skill minimum yang membantu fase saat ini, bukan seluruh daftar untuk setiap
-task. Jika skill penting tidak tersedia, jelaskan keterbatasannya; gunakan workflow
-manual yang setara bila memungkinkan tanpa mengklaim sudah memakai skill tersebut.
+For new features, confirm the user problem and acceptance criteria. Validate SPEC, plan and task breakdown with the maintainer at each transition. Reuse prior authorization. Bounded fixes can use a short record.
+Use the existing task branch or the local branch convention (`codex/` for Codex).
+Record an ADR before changing dependency direction, command IDs, view types, settings contracts, compatibility identifiers or vault Markdown formats.
+Include affected modules, alternatives, dependencies, regression risks, desktop, mobile and popout QA. Review progress every two or three tasks.
 
 ## Project conventions
 
-- Node.js 24, pnpm as pinned in `package.json`, TypeScript, CodeMirror 6,
-  Obsidian API, Biome, ESLint Obsidian rules, Stylelint, rumdl, Vitest.
+- Use CodeMirror 6 and preserve editor lifecycle and selection behavior.
 - Keep the current `src/capabilities`, `src/cm6`, and composition structure.
   Do not transplant Focus Notes feature layers or its test runner into this repo.
 - Preserve plugin ID `unisastra`, existing command IDs, settings keys,
@@ -72,54 +72,8 @@ manual yang setara bila memungkinkan tanpa mengklaim sudah memakai skill tersebu
 - Keep filesystem and deployment tooling in `scripts/`; do not add Node-only
   dependencies to browser/mobile runtime code. Follow `lint:obsidian` constraints.
 
-## Workflow order — jangan lompat fase
-
-1. **Inspect context.** Periksa Git status dan pertahankan perubahan lokal. Baca
-   konteks aktif, source, dan tests yang relevan. Jangan membaca isi `.env` atau
-   credentials dan jangan deploy ke vault operasional secara implisit.
-2. **Clarify intent.** Kebutuhan produk baru dimulai dengan skill PM. Bila pengguna,
-   masalah, constraint, atau definisi sukses belum jelas, gunakan `interview-me`
-   sebelum menulis spec. Jangan mengisi gap requirement dengan keputusan produk sendiri.
-3. **Branch before artifacts.** Setelah intent dikonfirmasi, buat branch kerja
-   sebelum ADR/spec/plan/task pertama. Ikuti branching conventions; agen Codex
-   menggunakan prefix `codex/` sesuai lingkungan. Jika branch task sudah ada,
-   lanjutkan di sana. Jika artefak terlanjur dibuat di main, pindahkan ke branch
-   dengan mempertahankan pekerjaan lokal sebelum commit.
-4. **SPECIFY.** Gunakan `spec-driven-development`: masalah, scope/non-goals,
-   behavior, acceptance criteria, dan kontrak kompatibilitas. Validasi spec dengan
-   manusia sebelum PLAN. Bug kecil dengan requirement dan acceptance yang sudah
-   eksplisit dapat memakai catatan singkat; fase tetap harus jelas.
-5. **PLAN.** Identifikasi modul, pendekatan, alternatif, dependency, risiko regresi,
-   dan QA desktop/mobile/popout. Untuk perubahan dependency direction, command ID,
-   view type, settings contract, compatibility identifier, atau format Markdown vault,
-   gunakan `documentation-and-adrs` dan tulis ADR sebelum implementasi.
-   Validasi plan dengan manusia sebelum TASKS.
-6. **TASKS.** Gunakan `planning-and-task-breakdown` untuk vertical slices.
-   Tiap task menyebut acceptance, file/area, dependency, test, dan update docs.
-   Validasi task breakdown dengan manusia sebelum IMPLEMENT.
-7. **IMPLEMENT.** Gunakan `incremental-implementation`: implementasi satu slice,
-   test relevan, `pnpm run check`, review, lalu satu commit per task sesuai [aturan commit](#commit-per-task-dan-pelacakan).
-   Gunakan TDD untuk behavior/regression yang membutuhkannya. Checkpoint setiap
-   2–3 task; gate gagal ditangani dengan debugging sebelum melanjutkan.
-8. **VERIFY AND REVIEW.** Jalankan `pnpm run verify`, lalu review kualitas dan
-   compatibility. QA otomatis tidak menggantikan acceptance Obsidian. Bila runtime
-   belum diuji, catat sebagai belum diuji, jangan nyatakan fitur siap shipped.
-9. **UPDATE AND HANDOVER.** Perbarui current state, architecture baseline, status,
-   ADR dan user docs yang relevan. Laporkan hasil, blocker, acceptance yang tersisa,
-   serta tahap selanjutnya. Review setiap file terhadap requirement sebelum staging.
-
-Validasi manusia antar fase berlaku untuk perencanaan fitur/perubahan baru.
-Gunakan keputusan dan otorisasi eksplisit yang sudah diberikan dalam sesi; jangan
-meminta persetujuan yang sama lagi. Jangan menganggap diam atau waktu berlalu
-sebagai validasi, dan jangan berhenti untuk meminta persetujuan rutin di dalam
-slice implementasi yang sudah disetujui. Revisi panduan yang diminta langsung
-dan scope-nya jelas dapat dikerjakan dalam otorisasi tersebut.
-
 ## Artefak dan konteks yang durable
 
-- Untuk task terencana baru, buat `docs/specs/<slug>/spec.md`, `plan.md`, dan
-  `tasks.md` ketika diperlukan. Folder ini konvensi untuk pekerjaan baru;
-  jangan mengklaim sudah ada atau membuat seluruh scaffold tanpa task nyata.
 - Task yang sudah mempunyai dokumen aktif tetap memakai dokumen itu. Tautkan
   requirement → task → test/QA → keputusan; hindari dua sumber kebenaran.
 - Spec menyimpan kebutuhan; plan menyimpan pendekatan; tasks menyimpan progres.
@@ -175,17 +129,9 @@ Pekerjaan kecil tanpa `tasks.md` cukup satu commit per perubahan logis, tanpa tr
 4. Review dependency direction secara manual: belum ada architecture test di repo ini.
 5. Update kontrak dan current state setelah implementasi diverifikasi.
 
-## Commands
+## Native acceptance
 
-```bash
-pnpm run check             # typecheck + Biome + Obsidian ESLint + SCSS + Markdown + tests
-pnpm run test              # Vitest behavior tests
-pnpm run verify            # check with coverage + build + artifacts + conformance
-pnpm run fix               # explicit autofix; inspect diff afterward
-pnpm run build             # dist output, without vault deploy
-pnpm run deploy            # build, then copy dist/ to the vault folder from .env
-pnpm run verify:artifacts
-```
+Run the additional SCSS gate with `pnpm run lint:styles`. See [CONTRIBUTING.md](CONTRIBUTING.md) for build and test commands.
 
 `pnpm run dev` menyiapkan test-vault dan dapat deploy ke vault yang dikonfigurasi.
 `deploy` punya efek write ke vault; gunakan hanya dalam scope yang diotorisasi.
@@ -196,21 +142,6 @@ tujuan di [CONTRIBUTING.md](CONTRIBUTING.md). Vault lain memerlukan izin eksplis
 folder vault dengan `obsidian plugin:reload id=unisastra`, lalu periksa
 `obsidian dev:errors`. Cadangkan `data.json` sebelum menguji migrasi settings, dan jangan
 mengubah catatan yang sudah ada di vault.
-
-## Gates and release
-
-- Husky installs through `pnpm install` / `pnpm run prepare`.
-  `pre-commit` runs read-only `check`; `commit-msg` runs commitlint.
-- `verify` includes QA, tests, build, artifact verification, and the conformance test.
-  PR commit messages are checked separately in CI. Local hooks can be bypassed;
-  they do not prove CI success or enforce atomic commit size.
-- Test relevant desktop, mobile, and popout scenarios in Obsidian separately.
-  Report automated results and untested runtime scenarios explicitly.
-- Releases come from the Release PR flow described in the Release section below and in
-  `CONTRIBUTING.md`. Tags match the plugin version without `v`. Do not copy Focus Notes
-  version scripts.
-- Local commits follow the per-task rule above. Push, release, and deployment actions must remain within user scope.
-  Do not bypass checks to hide failures or claim branch protection is configured.
 
 ## Release
 
@@ -225,10 +156,3 @@ Releases follow the workspace engineering standard. The human release gate is me
     4. Leave `Decision: pending`. Only the maintainer sets `approved`.
 - When `minAppVersion` changes, add `"<next version>": "<new minAppVersion>"` to `versions.json` in the Release PR. `pnpm run verify` fails until it is there.
 - A patch release needs no release record; the Release PR description is enough.
-
-## Development routing
-
-For development, audit and review requests, use the local stage and prompt map in `skills/univeritas-route/SKILL.md`.
-Choose one method from the requested outcome and existing evidence. Preserve this plugin's constraints.
-For shared tooling changes and outstanding findings, consult the [Univeritas quality roadmap](https://github.com/parkisutama/obsidian-univeritas/blob/main/docs/quality-roadmap.md#repository-handoff).
-Respect explicit limits such as “review saja”. A prompt cue does not authorize merging, publishing or recording an owner's decision.
