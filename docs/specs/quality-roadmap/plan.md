@@ -76,6 +76,7 @@ sudah ditutup atau digantikan di register. Tidak ada pekerjaan baru untuk ID ter
 | QR-N11 | Plugin tidak mengimplementasikan `onExternalSettingsChange`, sedangkan setiap simpanan menulis seluruh settings dari memori | Settings yang disinkronkan dari perangkat lain dapat tertimpa. Belum diuji native |
 | QR-N12 | `docs/handoff/current.md` berhenti di 16 November 2026. `docs/development-status.md` menyebut mode dan toolbar belum di-push, padahal sudah terbit di 0.0.3 | Sesi berikutnya dapat salah membaca keadaan |
 | QR-N13 | `SettingsWriter` memakai `structuredClone`, yang membuang `anchor` dan `head` dari `SelectionRange`. Posisi kursor tersimpan sebagai `{from, to, flags}` sejak 0.0.1 | Setelah restart, kursor selalu kembali ke awal catatan. Diperbaiki di T05. Format `{anchor, head}` dipulihkan dan entri lama tetap terbaca |
+| QR-N14 | Satu tes di `journal-entry.test.ts` mendekati batas 5 detik saat coverage berjalan di mesin sibuk. Di `5896e25` tercatat 4 detik | Gate dapat gagal tanpa perubahan kode. Tes itu kini memakai batas 20 detik |
 
 ### Arsitektur dan maintainability
 

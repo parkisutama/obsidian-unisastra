@@ -26,7 +26,7 @@ export default defineConfig({
 			include: ["src/**/*.ts", "scripts/**/*.{ts,mjs}"],
 			reporter: ["text-summary", "lcov"],
 			// Floor from the 2027-01-02 V8 run. Raise as coverage grows.
-			thresholds: { statements: 63, branches: 66, functions: 58, lines: 62 },
+			thresholds: { statements: 69, branches: 70, functions: 63, lines: 68 },
 		},
 	},
 });
